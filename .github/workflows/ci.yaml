@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  RUSTDOCFLAGS: "-Dwarnings"
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: stable
+          build-warnings: deny
+          cache: true
+          components: rustfmt, clippy
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Lint
+        run: cargo clippy --no-deps --workspace --all-targets --all-features --locked
+
+      - name: Docs
+        run: cargo doc --no-deps --document-private-items --workspace --all-features --locked
+
+      - name: Test
+        run: |
+          cargo test --workspace --all-targets --all-features --locked
+          if cargo metadata --no-deps --format-version 1 | jq -e '[.packages[].targets[].kind[]] | any(. == "lib")' > /dev/null; then
+            cargo test --workspace --doc --all-features --locked
+          fi

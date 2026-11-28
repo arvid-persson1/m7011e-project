@@ -36,6 +36,8 @@ panic = "abort"
 strip = "symbols"
 
 [workspace.lints.rust]
+# Violated by macro expansions from Rocket.
+let_underscore_drop = "allow"
 # Proper use of language features or common APIs considered potentially confusing.
 ambiguous_negative_literals = "allow"
 array_into_iter = "allow"
@@ -118,7 +120,6 @@ ffi_unwind_calls = "deny"
 impl_trait_overcaptures = "deny"
 impl_trait_redundant_captures = "deny"
 invalid_runtime_symbol_definitions = "deny"
-let_underscore_drop = "deny"
 let_underscore_lock = "deny"
 long_running_const_eval = "deny"
 meta_variable_misuse = "deny"
@@ -286,6 +287,9 @@ never_type_fallback_flowing_into_unsafe = "deny"
 incomplete_features = "deny"
 
 [workspace.lints.clippy]
+# Violated by macro expansions from Rocket.
+let_underscore_must_use = "allow"
+redundant_type_annotations = "allow"
 # Opposites of checked lints; covered by other lints.
 allow_attributes = "allow"
 disallowed_script_idents = "allow"
@@ -362,6 +366,8 @@ string_add_assign = "allow"
 unchecked_time_subtraction = "allow"
 unwrap_in_result = "allow"
 unwrap_or_default = "allow"
+# Considered unnecessary.
+cargo_common_metadata = "allow"
 # Disabled in favor of defensive code.
 default_constructed_unit_structs = "allow"
 rest_pattern_accessible_field = "allow"
@@ -373,6 +379,7 @@ multiple_crate_versions = "allow"
 # Poorly implemented.
 cognitive_complexity = "allow"
 # Many false positives.
+absolute_paths = "allow"
 decimal_literal_representation = "allow"
 misrefactored_assign_op = "allow"
 # Good, but potentially computationally intensive, so might have to be disabled.
@@ -419,7 +426,6 @@ vec_box = "warn"
 wildcard_enum_match_arm = "warn"
 wrong_self_convention = "warn"
 # Code style; simplification; performance; likely mistakes. False positives may exist.
-absolute_paths = "warn"
 absurd_extreme_comparisons = "warn"
 alloc_instead_of_core = "warn"
 almost_complete_range = "warn"
@@ -776,7 +782,6 @@ redundant_pub_crate = "warn"
 redundant_slicing = "warn"
 redundant_static_lifetimes = "warn"
 redundant_test_prefix = "warn"
-redundant_type_annotations = "warn"
 ref_option = "warn"
 ref_option_ref = "warn"
 regex_creation_in_loops = "warn"
@@ -915,7 +920,6 @@ zero_sized_map_values = "warn"
 zst_offset = "warn"
 # Documentation; debug remnants; tests; error messages.
 allow_attributes_without_reason = "warn"
-cargo_common_metadata = "warn"
 dbg_macro = "warn"
 doc_broken_link = "warn"
 doc_comment_double_space_linebreaks = "warn"
@@ -964,7 +968,6 @@ get_unwrap = "deny"
 if_let_mutex = "deny"
 infinite_iter = "deny"
 large_include_file = "deny"
-let_underscore_must_use = "deny"
 lines_filter_map_ok = "deny"
 literal_string_with_formatting_args = "deny"
 lossy_float_literal = "deny"
