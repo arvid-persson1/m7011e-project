@@ -20,7 +20,7 @@ spec:
       initContainers:
         - name: init-permissions
           image: {{ .Values.dbImage }}
-          command: ["sh", "-c", "chown -R 999:999 /var/lib/postgresql/data /var/run/postgresql"]
+          command: [ "sh", "-c", "chown -R 999:999 /var/lib/postgresql/data /var/run/postgresql" ]
           securityContext:
             runAsUser: 0
           volumeMounts:
@@ -44,14 +44,14 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: false
             capabilities:
-              drop: ["ALL"]
+              drop: [ "ALL" ]
             # HACK: Some k3s/Ubuntu hosts' default AppArmor profiles block the signals Postgres
             # uses during first-boot init, leaving it never listening on TCP.
             appArmorProfile:
               type: Unconfined
           readinessProbe:
             exec:
-              command: ["pg_isready", "-U", {{ .Values.dbUser | quote }}]
+              command: [ "pg_isready", "-U", {{ .Values.dbUser | quote }}]
             initialDelaySeconds: 5
             periodSeconds: 5
           envFrom:
@@ -79,6 +79,6 @@ spec:
           persistentVolumeClaim:
             claimName: {{ .Release.Name }}-pvc
         - name: run
-          emptyDir: {}
+          emptyDir: { }
         - name: tmp
-          emptyDir: {}
+          emptyDir: { }

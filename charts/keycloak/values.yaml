@@ -1,4 +1,4 @@
-replicas: 1
+replicaCount: 1
 
 image:
   repository: quay.io/keycloak/keycloak
@@ -25,7 +25,7 @@ service:
 ingress:
   enabled: true
   className: traefik
-  host: auth.group-1-m7011e-ltu.se
+  host: https://auth.group-1-m7011e-ltu.se
   tlsSecret: keycloak-tls
   clusterIssuer: letsencrypt-prod
 
