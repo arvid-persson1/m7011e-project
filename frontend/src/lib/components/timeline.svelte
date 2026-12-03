@@ -1,0 +1,241 @@
+<script lang="ts">
+    import { onMount } from "svelte";
+    import User from "./user.svelte";
+    type Activity = {
+        task_name: string,
+        task_color: string,
+        task_emojie: string,
+        start: number,
+        end: number|null,
+    } 
+
+    type Member = {
+        user_id: string,
+        username: string,
+        pfp: string,
+        role: string
+    }
+
+    let {timelines, memberData} : {timelines:{[key: string]: Array<Activity>}, memberData:Array<Member>} = $props()
+
+    let from:number = $state(0);
+    let to:number = $state(0);
+    let totalTime:number = $derived(to-from);
+    let now:number = $state(0);
+    
+    let userMap:Map<string, Member> = $derived.by(getUserMap); 
+
+    function getUserMap() {
+        let map = new Map<string, Member>();
+        for(let member of memberData) {
+            map.set(member.user_id,member);
+        }
+        return map;
+    }
+
+    function getUserStatus(id:string) {
+        for(let activity of timelines[id]) {
+            if (activity.end == null) {
+                return activity.task_emojie;
+            }
+        }
+        return undefined;
+    }
+
+    function getNow() {
+        //return 1796240000;
+        return Date.now()/1000;
+    }
+
+    function show_period(start:number,end:number) {
+        from = start;
+        now = getNow();
+        to = end;
+    }
+
+    function getTimePercentage(time:number) {
+        return (time-from)/totalTime * 100;
+    }
+
+    function clamp100(n:number) {
+        return Math.min(Math.max(n,0),100);
+    } 
+
+    function getTickTimes() {
+        let end = new Date(to*1000);
+        // Round down to nearest hour
+        end.setMinutes(0);
+        end.setSeconds(0);
+        let hourTime = end.getTime()/1000; // Timestamp of next hour
+        let times = [];
+        let hour = end.getHours()
+        console.log(hourTime)
+        while (getTimePercentage(hourTime) >= 0) {
+            times.push({"hour": hour, "time":hourTime});
+            hourTime -= 3600 // Count down one hour at a time
+            hour = (hour-1 + 24) % 24;
+        }
+        return times;
+    }
+
+    onMount(()=>{
+        let now = getNow();//Date.now()/1000; //epoch seconds right now
+        let lastDay = now-3600*24; // 24h ago
+        show_period(lastDay,now+3600);
+    })
+
+</script>
+
+<div class="timeline">
+    <div class="gridcontainer">
+
+        <div></div>
+        <div class="nowcontainer">
+            <div class="now" style="left: {getTimePercentage(now)}%">
+                <span>Now</span>
+                <div class="vline"></div>
+            </div>
+        </div>
+        <div class="timelabel">Time</div>
+        <div class="ticks">
+            {#each getTickTimes() as time}
+                <div class="tick" style="left: {getTimePercentage(time.time)}%">
+                    <span>
+                        <span>{String(time.hour).padStart(2,'0')}</span><span class="minute">:00</span>
+                    </span>
+                    <div class="vline"></div>
+                </div>
+            {/each}
+        </div>
+        {#each Object.entries(timelines) as entry}
+    
+            <div class="user">
+                <User username={userMap.get(entry[0])?.username} pfpurl={userMap.get(entry[0])?.pfp} statusemojie={getUserStatus(entry[0])}/>
+            </div>
+            <div class="linecontainer">
+                {#each entry[1] as activity}
+                    <div class="activity" style="left: {clamp100(getTimePercentage(activity.start))}%; background-color: #{activity.task_color}; width: {((activity.end ? activity.end : now) - Math.max(activity.start,from))/totalTime * 100}%;">
+                        <span class="taskemojie">{activity.task_emojie}</span>
+                    </div>
+                {/each}
+                <div class="line"></div>
+            </div>
+        {/each}
+    </div>
+</div>
+
+<style>
+    .timeline {
+        border: 1px solid gray;
+        
+        padding: 1em;
+        
+    }
+    .gridcontainer{
+        display: grid;
+        grid-template-columns: auto 1fr;
+        grid-template-rows: auto;
+        gap: 1em;
+        overflow: hidden;
+    }
+    .timelabel {
+        text-align: right;
+        color: #555;
+    }
+    .user {
+        display: flex;
+        flex-direction: row-reverse;
+        font-size: large;
+    }
+    .activity, .tick {
+        position: absolute;
+        top: 0;
+        height: 100%;
+    }
+
+    .activity {
+        border-radius: 5px;
+    }
+
+    .nowcontainer {
+        height: 1em;
+    }
+
+    .taskemojie {
+        font-size: 2em;
+        position: absolute;
+        top: 50%;
+        left: 10px;
+        transform: translateY(-50%);
+        user-select: none;
+    }
+
+    .linecontainer, .ticks, .nowcontainer {
+        position: relative;
+        flex-grow: 1;
+    }
+
+    .ticks {
+        margin-bottom: 1em;
+        color: #555;
+    }
+
+    .vline {
+        position: absolute;
+        top: 1.5em;
+        left: 0px;
+        height: 300px;
+        width: 1px;
+        background-color: rgba(128, 128, 128, 0.2);
+        z-index: -2;
+    }
+
+    .now {
+        position: absolute;
+        transform: translateX(-50%);
+        top: 0px;
+        left: 0px;
+        background-color: rgb(187, 0, 19);
+        z-index: -2;
+        color: white;
+        padding: 5px;
+        border-radius: 5px;
+        z-index: 2;
+    }
+    .now > .vline {
+        left: calc(50% - 1px);
+        background-color: rgb(187, 0, 19);
+        width: 2px;
+    }
+
+    .now > span {
+        transform: translateX(-50%);
+    }
+
+    .tick > span {
+        transform: translateX(-50%); /*Make it centered on the axis*/
+        display: inline-block;
+    }
+
+    .line {
+        position: absolute;
+        top: calc(50% - 2px);
+        left:0;
+        background-color: rgb(214, 214, 214);
+        height: 4px;
+        width: 100%;
+        z-index: -1;
+    }
+
+    .now {
+        position: absolute;
+        
+    }
+
+    @media screen and (max-width: 1200px) {
+        .minute {
+            display: none;
+        }
+    }
+    
+</style>
