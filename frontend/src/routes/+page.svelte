@@ -1,32 +1,162 @@
 <script lang="ts">
-    import Timeline from "#lib/components/timeline.svelte";
-/*
-type Activity = {
-        task_color: String,
-        task_emojie: String,
-        start: number,
-        end: number,
-    } 
-*/
+    import Activity from "#lib/components/activity.svelte";
+    import Header from "#lib/components/header.svelte";
+    import { Modal, Content, Trigger} from "sv-popup";
+    import { getLatestActivities, getTaskInfo } from "#lib/fetcher.ts";
+    import Newactivityform from "../lib/components/newactivityform.svelte";
+    import { formatTime } from "#lib/util.ts";
+    import { onMount } from "svelte";
+    let doingTask = $state("");
+    let time = $state(0);
+
+    $effect(() => {
+        if (!doingTask) {
+            return; // No activity active -> no timer
+        }
+        time = 0; // reset, TODO: fetch from api
+
+        const interval = setInterval(() => {
+            time += 1;
+        }, 1000);
+
+        // Cleanup, remove interval
+        return () => {
+            clearInterval(interval);
+        }
+    })
+
+    onMount(() => {
+        if (doingTask) {
+            setInterval(() => {time+=1;},1000);
+        }
+    })
+
+    function activityStarted(id:string) {
+        doingTask = id;
+    }
+    
+    function stopActivity() {
+        doingTask = "";
+    }
 </script>
-<h1>Timeline</h1>
-<Timeline timelines={{
-"ea65": [
-    {task_name: "Study", task_color: "ffdd11",task_emojie: "📖", start: 1796207000, end: 1796220000},
-    {task_name: "Gaming", task_color: "88ddff",task_emojie: "🕹️", start: 1796223600, end: 1796238600},
-],
-"f105":[
-    {task_name: "Gaming", task_color: "88ddff",task_emojie: "🕹️", start: 1796193600, end: 1796213600},
-    {task_name: "Gaming", task_color: "88ddff",task_emojie: "🕹️", start: 1796284000, end: null},
-],
-"53ba": [
-    {task_name: "Baking", task_color: "aaeebb",task_emojie: "🍪", start: 1796225000, end: 1796230000},
-    {task_name: "Baking", task_color: "aaeebb",task_emojie: "🍪", start: 1796279000, end: 1796285000},
-]
-}}
-memberData={[
-    {user_id: "ea65", username: "James", pfp: "/testpfp/person.png", role: ""},
-    {user_id: "f105", username: "Miranda", pfp: "/testpfp/person2.png", role: ""},
-    {user_id: "53ba", username: "Leif", pfp: "/testpfp/person3.png", role: ""},
-]}
-/>
+<svelte:head>
+    <title>Timetracker</title> 
+</svelte:head>
+<Header/>
+<main>
+    {#if doingTask}
+        <div class="hero">
+            <h1>Keep it up!</h1>
+            <div class="progress-container">
+                {#await getTaskInfo(doingTask)}
+                    <p class="progress">... for ... minutes</p>
+                    {:then taskInfo} 
+                    <div class="centercontainer">
+                        <div class="pulse" style="background-color: #{taskInfo.color};"></div>
+                        <div class="pulse pulse2" style="background-color: #{taskInfo.color};"></div>
+                    </div>
+                    <p class="progress">{taskInfo.name} for {formatTime(time)}.</p>
+                    <button onclick={stopActivity} class="stopbutton">Stop {taskInfo.name}</button>
+                {/await}
+            </div>
+            
+        </div>
+    {:else}
+        <div class="hero">
+            <h1>What are you up to, Julia?</h1>
+            <Modal basic button={false}>
+                <Content>
+                    <Newactivityform startCallback={activityStarted}/>
+                </Content>
+                <Trigger>
+                    <button class="start">Start activity</button>
+                </Trigger>
+            </Modal>
+        </div>
+    {/if}
+    <h2>Latest activity</h2>
+    {#await getLatestActivities()}
+        <p>Loading...</p>
+    {:then activities} 
+        <div class="activities">
+            {#each activities as activity}
+                <Activity activity = {activity}/>
+            {/each}
+        </div>
+    {/await}
+    
+</main>
+
+<style>
+    .activities {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+        gap: var(--padding-s);
+    }
+
+    h1 {
+        font-size: 4rem;
+        margin-top: 0;
+    }
+
+    .hero {
+        margin-block: 4rem;
+        text-align: center;
+    }
+
+    .stopbutton {
+        background-color: var(--red);
+        color: white;
+    }
+
+    .stopbutton:hover {
+        background-color: var(--deep-red);
+    }
+
+    .start {
+        font-size: 2rem;
+        width: 300px;
+    }
+    .progress {
+        font-size: 1.8rem;
+    }
+    .progress-container {
+        margin-inline: auto;
+        position: relative;
+    }
+    .centercontainer {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%,-50%);
+        z-index: -2;
+    }
+    .pulse {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 600px;
+        height: 600px;
+        border-radius: 50%;
+        animation: pulse 6s ease-in-out infinite;
+        opacity: 0.4;
+    }
+    .pulse2 {
+        width: 400px;
+        height: 400px;
+        animation: pulse 5s ease-in-out infinite;
+
+    }
+
+    @keyframes pulse {
+        0% {
+            transform: translate(-50%,-50%) scale(90%);
+        }
+        50% {
+            transform: translate(-50%,-50%) scale(110%);
+        }
+        100% {
+            transform: translate(-50%,-50%) scale(90%);
+        }
+    }
+</style>

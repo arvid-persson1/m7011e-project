@@ -59,17 +59,34 @@
 
     function clamp100(n:number) {
         return Math.min(Math.max(n,0),100);
-    } 
+    }
+
+    function getDayTimes() {
+        let end = new Date(to*1000);
+        // Round down to nearest hour
+        end.setMinutes(0);
+        end.setSeconds(0);
+        end.setHours(0);
+        let dayTime = end.getTime()/1000; // Timestamp of this day
+        let times = [];
+        let day = end.toDateString()
+        while (getTimePercentage(dayTime) >= 0) {
+            times.push({"day": day, "time":dayTime});
+            let yesterday = new Date((dayTime-3600*24)*1000); // TODO handle summertime
+            dayTime = yesterday.getTime()/1000;
+            day = yesterday.toDateString();
+        }
+        return times;
+    }
 
     function getTickTimes() {
         let end = new Date(to*1000);
         // Round down to nearest hour
         end.setMinutes(0);
         end.setSeconds(0);
-        let hourTime = end.getTime()/1000; // Timestamp of next hour
+        let hourTime = end.getTime()/1000; // Timestamp of this hour
         let times = [];
         let hour = end.getHours()
-        console.log(hourTime)
         while (getTimePercentage(hourTime) >= 0) {
             times.push({"hour": hour, "time":hourTime});
             hourTime -= 3600 // Count down one hour at a time
@@ -91,6 +108,12 @@
 
         <div></div>
         <div class="nowcontainer">
+            {#each getDayTimes() as time}
+                <div class="day" style="left: {getTimePercentage(time.time)}%">
+                <span>{time.day}</span>
+                <div class="vline"></div>
+            </div>
+            {/each}
             <div class="now" style="left: {getTimePercentage(now)}%">
                 <span>Now</span>
                 <div class="vline"></div>
@@ -108,13 +131,12 @@
             {/each}
         </div>
         {#each Object.entries(timelines) as entry}
-    
             <div class="user">
                 <User username={userMap.get(entry[0])?.username} pfpurl={userMap.get(entry[0])?.pfp} statusemojie={getUserStatus(entry[0])}/>
             </div>
             <div class="linecontainer">
                 {#each entry[1] as activity}
-                    <div class="activity" style="left: {clamp100(getTimePercentage(activity.start))}%; background-color: #{activity.task_color}; width: {((activity.end ? activity.end : now) - Math.max(activity.start,from))/totalTime * 100}%;">
+                    <div class="activity" style="left: {clamp100(getTimePercentage(activity.start))}%; background-color: #{activity.task_color}; width: {((activity.end ? activity.end : now) - Math.max(activity.start,from))/totalTime * 100}%;" title="{activity.task_name}">
                         <span class="taskemojie">{activity.task_emojie}</span>
                     </div>
                 {/each}
@@ -126,10 +148,9 @@
 
 <style>
     .timeline {
-        border: 1px solid gray;
-        
+        border: 1px solid var(--lightgray);
+        background-color: white;
         padding: 1em;
-        
     }
     .gridcontainer{
         display: grid;
@@ -140,7 +161,7 @@
     }
     .timelabel {
         text-align: right;
-        color: #555;
+        color: var(--darkgray);
     }
     .user {
         display: flex;
@@ -155,6 +176,7 @@
 
     .activity {
         border-radius: 5px;
+        z-index: 1;
     }
 
     .nowcontainer {
@@ -165,7 +187,7 @@
         font-size: 2em;
         position: absolute;
         top: 50%;
-        left: 10px;
+        left: 0px;
         transform: translateY(-50%);
         user-select: none;
     }
@@ -177,7 +199,7 @@
 
     .ticks {
         margin-bottom: 1em;
-        color: #555;
+        color: var(--darkgray);
     }
 
     .vline {
@@ -187,24 +209,38 @@
         height: 300px;
         width: 1px;
         background-color: rgba(128, 128, 128, 0.2);
-        z-index: -2;
     }
 
     .now {
-        position: absolute;
         transform: translateX(-50%);
+        background-color: rgb(187, 0, 19);
+        z-index: 4;
+    }
+    .day, .now {
+        position: absolute;
         top: 0px;
         left: 0px;
-        background-color: rgb(187, 0, 19);
-        z-index: -2;
+        z-index: 2;
         color: white;
         padding: 5px;
         border-radius: 5px;
-        z-index: 2;
+    }
+    .day {
+        background-color: var(--lightgray);
+        color: var(--darkgray);
+        border-top-left-radius: 0;
+        border-bottom-left-radius: 0;
     }
     .now > .vline {
         left: calc(50% - 1px);
         background-color: rgb(187, 0, 19);
+        width: 2px;
+    }
+    .day > .vline {
+        left: -1px;
+        top: 55px;
+        z-index: -2;
+        background-color: var(--gray);
         width: 2px;
     }
 
@@ -224,7 +260,6 @@
         background-color: rgb(214, 214, 214);
         height: 4px;
         width: 100%;
-        z-index: -1;
     }
 
     .now {
