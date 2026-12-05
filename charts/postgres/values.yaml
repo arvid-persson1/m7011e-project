@@ -1,6 +1,6 @@
 dbUser: postgres
 dbName: db
-dbImage: postgres:16
+dbImage: postgres:19
 timezone: Europe/Stockholm
 storageClassName: local-path
 dbStorage: 4Gi

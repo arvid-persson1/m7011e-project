@@ -8,5 +8,5 @@ metadata:
 data:
   POSTGRES_USER: {{ .Values.dbUser | quote }}
   POSTGRES_DB: {{ .Values.dbName | quote }}
-  PGDATA: "/var/lib/postgresql/data"
+  PGDATA: "/var/lib/postgresql/docker"
   TZ: {{ .Values.timezone | quote }}

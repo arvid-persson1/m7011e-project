@@ -20,14 +20,16 @@ spec:
       initContainers:
         - name: init-permissions
           image: {{ .Values.dbImage }}
-          command: [ "sh", "-c", "chown -R 999:999 /var/lib/postgresql/data /var/run/postgresql" ]
+          command: [ "sh", "-c", "chown -R 999:999 /var/lib/postgresql /var/run/postgresql" ]
           securityContext:
             runAsUser: 0
           volumeMounts:
             - name: postgresdb
-              mountPath: /var/lib/postgresql/data
+              mountPath: /var/lib/postgresql
             - name: run
               mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
       securityContext:
         seccompProfile:
           type: RuntimeDefault
