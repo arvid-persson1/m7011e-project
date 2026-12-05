@@ -4,6 +4,7 @@ members = [
     "services/group-service",
     "services/activity-service",
 ]
+members = ["common/auth", "services/user-service"]
 resolver = "3"
 
 [workspace.package]
@@ -12,9 +13,9 @@ license = "MIT"
 repository = "https://www.github.com/arvid-persson1/m7011e-project"
 
 [workspace.dependencies]
-rocket = { version = "0.5.4", default-features = false, features = ["http2", "json", "tls", "uuid"] }
-serde = { version = "1.0.229", default-features = false, features = ["std"] }
-sqlx = { version = "0.9.1", default-features = false, features = ["derive", "postgres", "runtime-tokio", "uuid"] }
+rocket = { version = "0.5.4", default-features = false }
+sqlx = { version = "0.9.1", default-features = false, features = ["derive", "macros", "migrate", "postgres", "runtime-tokio", "uuid"] }
+auth = { version = "0.1.0", path = "common/auth" }
 
 [profile.dev]
 codegen-units = 256
@@ -54,6 +55,7 @@ rust_2021_incompatible_closure_captures = "allow"
 tail_expr_drop_order = "allow"
 unstable_features = "allow"
 # Too noisy or too many false positives.
+dead_code_pub_in_binary = "allow"
 missing_copy_implementations = "allow"
 linker_info = "allow"
 # Should be explicitly allowed (or changed) after proper inspection.
@@ -66,7 +68,6 @@ unfulfilled_lint_expectations = "warn"
 # Code style, refactor artifacts, simplification, performance, likely mistakes.
 absolute_paths_not_starting_with_crate = "warn"
 dead_code = "warn"
-dead_code_pub_in_binary = "warn"
 deprecated_in_future = "warn"
 explicit_outlives_requirements = "warn"
 macro_use_extern_crate = "warn"
@@ -312,6 +313,7 @@ cast_possible_wrap = "allow"
 cast_precision_loss = "allow"
 cast_sign_loss = "allow"
 copy_iterator = "allow"
+clone_on_ref_ptr = "allow"
 create_dir = "allow"
 default_numeric_fallback = "allow"
 duration_suboptimal_units = "allow"
@@ -949,7 +951,6 @@ async_yields_async = "deny"
 await_holding_refcell_ref = "deny"
 borrow_interior_mutable_const = "deny"
 char_indices_as_byte_indices = "deny"
-clone_on_ref_ptr = "deny"
 coerce_container_to_any = "deny"
 confusing_method_to_numeric_cast = "deny"
 declare_interior_mutable_const = "deny"
