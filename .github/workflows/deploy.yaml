@@ -28,6 +28,9 @@ jobs:
           - name: group-service
             context: .
             build-args: SERVICE=group-service
+          - name: activity-service
+            context: .
+            build-args: SERVICE=activity-service
           - name: frontend
             context: frontend
     steps:

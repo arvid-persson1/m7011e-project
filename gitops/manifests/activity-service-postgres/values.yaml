@@ -1,0 +1,3 @@
+dbName: activity_service
+dbStorage: 2Gi
+existingSecret: activity-service-postgres-credentials
