@@ -6,6 +6,7 @@ on:
 
 env:
   RUSTDOCFLAGS: "-Dwarnings"
+  SQLX_OFFLINE: true
 
 jobs:
   ci:
