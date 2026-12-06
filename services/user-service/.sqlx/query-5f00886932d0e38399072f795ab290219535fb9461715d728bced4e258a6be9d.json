@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE groups\r\nSET name = COALESCE($2, name)\r\nWHERE id = $1\r\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5f00886932d0e38399072f795ab290219535fb9461715d728bced4e258a6be9d"
+}

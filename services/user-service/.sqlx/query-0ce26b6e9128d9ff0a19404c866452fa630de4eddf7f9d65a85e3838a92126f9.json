@@ -1,0 +1,86 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\r\n    g.id AS group_id,\r\n    g.name AS group_name,\r\n    g.image IS NOT NULL AS \"has_image!\",\r\n    u.id AS inviter_id,\r\n    u.username AS inviter_username,\r\n    u.pfp IS NOT NULL AS \"has_pfp!\",\r\n    EXISTS (\r\n        SELECT 1\r\n        FROM group_members gm\r\n        WHERE gm.group_id = i.group_id\r\n          AND gm.user_id = $2\r\n    ) AS \"is_member!\"\r\nFROM invites i\r\nJOIN groups g ON g.id = i.group_id\r\nJOIN users u ON u.id = i.created_by\r\nWHERE i.id = $1\r\n    AND consumed_by IS NULL\r\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "group_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "group_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "has_image!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "inviter_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "inviter_username",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "username"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "has_pfp!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "is_member!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "0ce26b6e9128d9ff0a19404c866452fa630de4eddf7f9d65a85e3838a92126f9"
+}

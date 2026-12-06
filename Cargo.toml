@@ -1,10 +1,9 @@
 [workspace]
 members = [
+    "common/auth",
     "services/user-service",
-    "services/group-service",
     "services/activity-service",
 ]
-members = ["common/auth", "services/user-service"]
 resolver = "3"
 
 [workspace.package]
@@ -299,6 +298,7 @@ redundant_type_annotations = "allow"
 allow_attributes = "allow"
 disallowed_script_idents = "allow"
 mod_module_files = "allow"
+redundant_pub_crate = "allow"
 semicolon_inside_block = "allow"
 separated_literal_suffix = "allow"
 shadow_reuse = "allow"
@@ -784,7 +784,6 @@ redundant_iter_cloned = "warn"
 redundant_locals = "warn"
 redundant_pattern = "warn"
 redundant_pattern_matching = "warn"
-redundant_pub_crate = "warn"
 redundant_slicing = "warn"
 redundant_static_lifetimes = "warn"
 redundant_test_prefix = "warn"

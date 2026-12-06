@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE groups\r\nSET image = $2,\r\n    image_ext = $3\r\nWHERE id = $1\r\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a3a5a5885f4f22ac4c2f39e6112b22e78fd3b25cf29d8180d0be6d8afee38123"
+}

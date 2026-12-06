@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH new_group AS (\r\n    INSERT INTO groups (name, owner)\r\n    VALUES ($1, $2)\r\n    RETURNING id\r\n)\r\nINSERT INTO group_members (group_id, user_id, role)\r\nSELECT id, $2, 'admin'\r\nFROM new_group\r\nRETURNING group_id\r\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "group_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "group_members",
+            "name": "group_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "68da3d9432c38c5cbfd8dddb2aec0754a550c76ae4798acca82fdea789389115"
+}

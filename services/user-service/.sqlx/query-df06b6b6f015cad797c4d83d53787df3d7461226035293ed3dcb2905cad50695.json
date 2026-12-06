@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM groups\r\nWHERE id = $1\r\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "df06b6b6f015cad797c4d83d53787df3d7461226035293ed3dcb2905cad50695"
+}

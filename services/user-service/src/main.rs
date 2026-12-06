@@ -10,33 +10,58 @@
 
 mod error;
 mod groups;
+mod health;
 mod image;
 mod invites;
 mod role;
 mod users;
 
 use {
+    crate::{
+        groups::{
+            create_group, delete_group, get_group, get_group_image, get_members, get_user_groups,
+            remove_member, set_group_image, update_group, update_member,
+        },
+        health::{live, ready},
+        invites::{create_invite, describe_invite, use_invite},
+        users::{get_user, get_user_pfp, set_user_pfp},
+    },
     auth::validator,
     rocket::{
         build, launch, routes,
-        serde::{Deserialize, uuid::Uuid},
+        serde::{Deserialize, de::IgnoredAny, uuid::Uuid},
     },
-    sqlx::{postgres::PgPoolOptions, sqlx_macros::migrate, types::JsonValue},
+    sqlx::{postgres::PgPoolOptions, sqlx_macros::migrate},
     std::env::var as env_var,
     tokio::join,
 };
 
+/// The base URL of the application.
 const PUBLIC_BASE_URL: &str = "https://group-1-m7011e-ltu.se/";
 
+/// User claims from Keycloak.
 #[derive(Debug, Deserialize)]
+#[expect(dead_code, reason = "Must exist for deserialization.")]
 struct Claims {
+    /// Subject—user identity.
     pub sub: Uuid,
-    pub exp: f64,
-    pub iat: f64,
-    pub aud: JsonValue,
-    pub iss: String,
+    /// Expiration time.
+    pub exp: IgnoredAny,
+    /// Issued at.
+    pub iat: IgnoredAny,
+    /// Audience.
+    pub aud: IgnoredAny,
+    /// Issuer.
+    pub iss: IgnoredAny,
+    /// User's preferred username, used to instantiate their account if not present in the database.
+    pub preferred_username: String,
 }
 
+/// Entrypoint.
+///
+/// # Panics
+///
+/// Panics before server start if initializaiton steps fail.
 #[launch]
 async fn rocket() -> _ {
     let db_url = env_var("DATABASE_URL").expect("DATABASE_URL must be set");
@@ -69,21 +94,24 @@ async fn rocket() -> _ {
     build().manage(pool).manage(validator).mount(
         "/",
         routes![
-            /*
-            health::livez,
-            health::readyz,
-            users::get_user,
-            users::get_user_pfp,
-            users::put_user_pfp,
-            groups::list_groups,
-            groups::create_group,
-            groups::get_group,
-            groups::get_group_image,
-            groups::put_group_image,
-            groups::list_members,
-            groups::delete_member,
-            invites::accept_invite,
-             */
+            live,
+            ready,
+            get_user,
+            get_user_pfp,
+            set_user_pfp,
+            get_group,
+            get_group_image,
+            get_members,
+            get_user_groups,
+            create_group,
+            update_group,
+            set_group_image,
+            delete_group,
+            update_member,
+            remove_member,
+            create_invite,
+            describe_invite,
+            use_invite
         ],
     )
 }

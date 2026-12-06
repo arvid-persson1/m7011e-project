@@ -25,9 +25,6 @@ jobs:
           - name: user-service
             context: .
             build-args: SERVICE=user-service
-          - name: group-service
-            context: .
-            build-args: SERVICE=group-service
           - name: activity-service
             context: .
             build-args: SERVICE=activity-service

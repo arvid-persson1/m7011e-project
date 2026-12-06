@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\r\n    SELECT 1\r\n    FROM group_members\r\n    WHERE group_id = $1\r\n        AND user_id = $2\r\n) AS \"is_member!\"\r\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_member!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "10ec51e5bc44f43b451cc9ab960970bdce6df85850a85f65a0545172d12c712a"
+}

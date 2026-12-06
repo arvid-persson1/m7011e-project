@@ -1,0 +1,106 @@
+//! Minimal Rocket authentication library backed by OIDC discovery.
+//!
+//! Example usage:
+//! ```ignore
+//! use auth::{validator, AuthUser};
+//!
+//! #[derive(serde::Deserialize)]
+//! struct Claims {
+//!     sub: uuid::Uuid,
+//!     // ...
+//! }
+//!
+//! #[rocket::get("/profile")]
+//! fn profile(user: Authenticated<Claims>) -> rocket::serde::json::Json<Uuid> {
+//!     // If we reach here, the token was valid.
+//!     rocket::serde::json::Json(user.claims.sub)
+//! }
+//!
+//! #[rocket::launch]
+//! async fn rocket() -> _ {
+//!     let validator = validator(
+//!         "https://keycloak.example.com/realms/my-realm".into(),
+//!         "my-client-id".into(),
+//!     )
+//!     .await
+//!     .expect("OIDC discovery failed");
+//!
+//!     rocket::build()
+//!         .manage(validator)
+//!         .mount("/", rocket::routes![profile])
+//! }
+//! ```
+
+use {
+    async_oidc_jwt_validator::{OidcConfig, OidcValidator},
+    jsonwebtoken::errors::Error as JwtError,
+    rocket::{
+        State, async_trait,
+        http::Status,
+        request::{FromRequest, Outcome, Request},
+        serde::Deserialize,
+    },
+};
+
+/// Construct a validator, fetching the initial key set.
+///
+/// `issuer_url` is the Keycloak realm issuer, e.g. `https://keycloak.example.com/realms/my-realm`.
+/// `client_id` is the audience your tokens are issued for.
+///
+/// # Errors
+///
+/// Fails if OIDC discovery fails (network, malformed response, etc.).
+#[inline]
+pub async fn validator(issuer_url: String, client_id: String) -> Result<OidcValidator, JwtError> {
+    OidcConfig::new_with_discovery(issuer_url, client_id)
+        .await
+        .map(OidcValidator::new)
+}
+
+/// Rocket request guard. `C` is the claims type expected from a token.
+#[derive(Debug)]
+pub struct Authenticated<C> {
+    /// Validated claims.
+    pub claims: C,
+}
+
+/// Errors that can occur while extracting/validating a token.
+#[derive(Debug)]
+pub enum AuthError {
+    /// No validator is being managed by Rocket.
+    ValidatorMissing,
+    /// `authorization` header is missing from request.
+    MissingHeader,
+    /// `authorization` header is not in the expected format.
+    InvalidHeaderFormat,
+    /// Validation failed because of an issue with the JWT.
+    ValidationFailed(JwtError),
+}
+
+#[async_trait]
+impl<'r, C> FromRequest<'r> for Authenticated<C>
+where
+    C: for<'de> Deserialize<'de>,
+{
+    type Error = AuthError;
+
+    #[inline]
+    async fn from_request(request: &'r Request<'_>) -> Outcome<Self, Self::Error> {
+        let Outcome::Success(validator) = request.guard::<&State<OidcValidator>>().await else {
+            return Outcome::Error((Status::InternalServerError, AuthError::ValidatorMissing));
+        };
+
+        let Some(header) = request.headers().get_one("authorization") else {
+            return Outcome::Error((Status::Unauthorized, AuthError::MissingHeader));
+        };
+
+        let Some(token) = header.strip_prefix("Bearer ") else {
+            return Outcome::Error((Status::Unauthorized, AuthError::InvalidHeaderFormat));
+        };
+
+        match validator.validate(token).await {
+            Ok(claims) => Outcome::Success(Self { claims }),
+            Err(err) => Outcome::Error((Status::Unauthorized, AuthError::ValidationFailed(err))),
+        }
+    }
+}

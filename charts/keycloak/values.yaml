@@ -29,8 +29,6 @@ ingress:
   tlsSecret: keycloak-tls
   clusterIssuer: letsencrypt-prod
 
-# start-dev rebuilds Keycloak on every boot, which is CPU-heavy; keep requests
-# modest while giving enough CPU/memory headroom to finish startup.
 resources:
   requests:
     cpu: 100m

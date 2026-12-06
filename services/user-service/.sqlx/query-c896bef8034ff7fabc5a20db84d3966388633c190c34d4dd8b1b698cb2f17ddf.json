@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pfp, pfp_ext\r\nFROM users\r\nWHERE id = $1\r\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pfp",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "pfp"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "pfp_ext",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "pfp_ext"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "c896bef8034ff7fabc5a20db84d3966388633c190c34d4dd8b1b698cb2f17ddf"
+}
