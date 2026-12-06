@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT\r\n    u.id,\r\n    u.username,\r\n    u.pfp IS NOT NULL AS \"has_pfp!\",\r\n    gm.role AS \"role: Role\"\r\nFROM group_members gm\r\nJOIN users u ON u.id = gm.user_id\r\nWHERE gm.group_id = $1\r\nORDER BY u.username\r\n",
+  "query": "SELECT\n    u.id,\n    u.username,\n    u.pfp IS NOT NULL AS \"has_pfp!\",\n    gm.role AS \"role: Role\"\nFROM group_members gm\nJOIN users u ON u.id = gm.user_id\nWHERE gm.group_id = $1\nORDER BY u.username\n",
   "describe": {
     "columns": [
       {
@@ -65,5 +65,5 @@
       false
     ]
   },
-  "hash": "7d1e36d9d8ecf5b8350257e3304a3404110f9455715a7bd6c242e7b6e8598a95"
+  "hash": "a35a58ad8ca53b2037ddf676a6c3b79c4b668fb3adc581d3db670a0926ca7960"
 }

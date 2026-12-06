@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO invites (group_id, created_by)\r\nVALUES ($1, $2)\r\nRETURNING id\r\n",
+  "query": "INSERT INTO invites (group_id, created_by)\nVALUES ($1, $2)\nRETURNING id\n",
   "describe": {
     "columns": [
       {
@@ -25,5 +25,5 @@
       false
     ]
   },
-  "hash": "e6075b01c99d59755d07ab3e495c42d357b171b50c343dbbdfab3bab829d81bf"
+  "hash": "254b837982571247fc9eee9fb920dbf51cdb81e2a8461d1a11c1f06c22da0a6d"
 }

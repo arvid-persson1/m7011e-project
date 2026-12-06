@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT\r\n    g.id AS group_id,\r\n    g.name AS group_name,\r\n    g.image IS NOT NULL AS \"has_image!\",\r\n    u.id AS inviter_id,\r\n    u.username AS inviter_username,\r\n    u.pfp IS NOT NULL AS \"has_pfp!\",\r\n    EXISTS (\r\n        SELECT 1\r\n        FROM group_members gm\r\n        WHERE gm.group_id = i.group_id\r\n          AND gm.user_id = $2\r\n    ) AS \"is_member!\"\r\nFROM invites i\r\nJOIN groups g ON g.id = i.group_id\r\nJOIN users u ON u.id = i.created_by\r\nWHERE i.id = $1\r\n    AND consumed_by IS NULL\r\n",
+  "query": "SELECT\n    g.id AS group_id,\n    g.name AS group_name,\n    g.image IS NOT NULL AS \"has_image!\",\n    u.id AS inviter_id,\n    u.username AS inviter_username,\n    u.pfp IS NOT NULL AS \"has_pfp!\",\n    EXISTS (\n        SELECT 1\n        FROM group_members gm\n        WHERE gm.group_id = i.group_id\n          AND gm.user_id = $2\n    ) AS \"is_member!\"\nFROM invites i\nJOIN groups g ON g.id = i.group_id\nJOIN users u ON u.id = i.created_by\nWHERE i.id = $1\n    AND consumed_by IS NULL\n",
   "describe": {
     "columns": [
       {
@@ -82,5 +82,5 @@
       null
     ]
   },
-  "hash": "0ce26b6e9128d9ff0a19404c866452fa630de4eddf7f9d65a85e3838a92126f9"
+  "hash": "52344afc622b25f7609fa4edb57a5b07d9f46e47be5b3180d2a41de52646b31a"
 }

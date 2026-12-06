@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT owner = $2\r\nFROM groups\r\nWHERE id = $1\r\n",
+  "query": "SELECT owner = $2\nFROM groups\nWHERE id = $1\n",
   "describe": {
     "columns": [
       {
@@ -20,5 +20,5 @@
       null
     ]
   },
-  "hash": "68abbf3b280b90e8ae681a40f49ee91c19fb8d4fc1992cefa9b1d08d817ca61f"
+  "hash": "91fe535dd67f04d252eaa94d788ad2c8d3ccb494575d92c3566c85966fec3176"
 }

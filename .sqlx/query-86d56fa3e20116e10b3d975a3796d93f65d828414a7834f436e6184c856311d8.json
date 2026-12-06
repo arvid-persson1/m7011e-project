@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT EXISTS (\r\n    SELECT 1\r\n    FROM group_members\r\n    WHERE group_id = $1\r\n        AND user_id = $2\r\n) AS \"is_member!\"\r\n",
+  "query": "SELECT EXISTS (\n    SELECT 1\n    FROM group_members\n    WHERE group_id = $1\n        AND user_id = $2\n) AS \"is_member!\"\n",
   "describe": {
     "columns": [
       {
@@ -20,5 +20,5 @@
       null
     ]
   },
-  "hash": "10ec51e5bc44f43b451cc9ab960970bdce6df85850a85f65a0545172d12c712a"
+  "hash": "86d56fa3e20116e10b3d975a3796d93f65d828414a7834f436e6184c856311d8"
 }

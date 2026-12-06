@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT pfp, pfp_ext\r\nFROM users\r\nWHERE id = $1\r\n",
+  "query": "SELECT pfp, pfp_ext\nFROM users\nWHERE id = $1\n",
   "describe": {
     "columns": [
       {
@@ -36,5 +36,5 @@
       true
     ]
   },
-  "hash": "c896bef8034ff7fabc5a20db84d3966388633c190c34d4dd8b1b698cb2f17ddf"
+  "hash": "e69a48824875e6a8828467193b57d130de91d1fd00f3a699acae24c84d987d7a"
 }

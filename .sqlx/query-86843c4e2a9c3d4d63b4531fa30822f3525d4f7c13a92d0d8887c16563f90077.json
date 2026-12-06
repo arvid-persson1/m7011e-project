@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE groups\r\nSET name = COALESCE($2, name)\r\nWHERE id = $1\r\n",
+  "query": "UPDATE groups\nSET name = COALESCE($2, name)\nWHERE id = $1\n",
   "describe": {
     "columns": [],
     "parameters": {
@@ -11,5 +11,5 @@
     },
     "nullable": []
   },
-  "hash": "5f00886932d0e38399072f795ab290219535fb9461715d728bced4e258a6be9d"
+  "hash": "86843c4e2a9c3d4d63b4531fa30822f3525d4f7c13a92d0d8887c16563f90077"
 }

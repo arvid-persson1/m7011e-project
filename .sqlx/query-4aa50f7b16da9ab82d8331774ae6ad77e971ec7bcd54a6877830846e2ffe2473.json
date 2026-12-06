@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH claimed_invite AS (\n    UPDATE invites\n    SET consumed_at = CURRENT_TIMESTAMP,\n        consumed_by = $2\n    WHERE id = $1\n        AND consumed_at IS NULL\n    RETURNING group_id\n)\nINSERT INTO group_members (group_id, user_id)\nSELECT group_id, $2\nFROM claimed_invite\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4aa50f7b16da9ab82d8331774ae6ad77e971ec7bcd54a6877830846e2ffe2473"
+}

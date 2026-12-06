@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "DELETE FROM group_members\r\nWHERE group_id = $1\r\n    AND user_id = $2\r\n",
+  "query": "DELETE FROM group_members\nWHERE group_id = $1\n    AND user_id = $2\n",
   "describe": {
     "columns": [],
     "parameters": {
@@ -11,5 +11,5 @@
     },
     "nullable": []
   },
-  "hash": "1ae2154923d198dbf9b3b752bdbde561ddeee5bf3dd7b45e562ec03f24185814"
+  "hash": "acec0cb89f3ce78951094dd8a04d2d47faa8c223ac4ec93114a978acd001669e"
 }

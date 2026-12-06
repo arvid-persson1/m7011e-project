@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE users\r\nSET pfp = $2,\r\n    pfp_ext = $3\r\nWHERE id = $1\r\n",
+  "query": "UPDATE users\nSET pfp = $2,\n    pfp_ext = $3\nWHERE id = $1\n",
   "describe": {
     "columns": [],
     "parameters": {
@@ -12,5 +12,5 @@
     },
     "nullable": []
   },
-  "hash": "749afa45f95af9ab115fb45f0c4a99f00fcacec4f5c71c1fbbdf73e07db1b53b"
+  "hash": "80cc0cb082f08bbafe436505099155fa4f3e054c270d39f4f2a32e5118d20670"
 }

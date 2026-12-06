@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "WITH new_group AS (\r\n    INSERT INTO groups (name, owner)\r\n    VALUES ($1, $2)\r\n    RETURNING id\r\n)\r\nINSERT INTO group_members (group_id, user_id, role)\r\nSELECT id, $2, 'admin'\r\nFROM new_group\r\nRETURNING group_id\r\n",
+  "query": "WITH new_group AS (\n    INSERT INTO groups (name, owner)\n    VALUES ($1, $2)\n    RETURNING id\n)\nINSERT INTO group_members (group_id, user_id, role)\nSELECT id, $2, 'admin'\nFROM new_group\nRETURNING group_id\n",
   "describe": {
     "columns": [
       {
@@ -25,5 +25,5 @@
       false
     ]
   },
-  "hash": "68da3d9432c38c5cbfd8dddb2aec0754a550c76ae4798acca82fdea789389115"
+  "hash": "0bc7aaf8ad733b46232897da969129449d8ef501e8cb9b88935769b25d1a9189"
 }

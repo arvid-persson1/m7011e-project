@@ -1,22 +1,22 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT username, pfp IS NOT NULL AS \"has_pfp!\"\r\nFROM users\r\nWHERE id = $1\r\n",
+  "query": "SELECT name, image IS NOT NULL AS \"has_image!\"\nFROM groups\nWHERE id = $1\n",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "username",
+        "name": "name",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "users",
-            "name": "username"
+            "table": "groups",
+            "name": "name"
           }
         }
       },
       {
         "ordinal": 1,
-        "name": "has_pfp!",
+        "name": "has_image!",
         "type_info": "Bool",
         "origin": "Expression"
       }
@@ -31,5 +31,5 @@
       null
     ]
   },
-  "hash": "254bbf71909868fd967560d0a1b10e6e8a916b98f764cebd8a208a39ea14b24c"
+  "hash": "107d276625bdef23b7d1d67c0416695a9cc24e128a382a3f58057338f79f3d50"
 }

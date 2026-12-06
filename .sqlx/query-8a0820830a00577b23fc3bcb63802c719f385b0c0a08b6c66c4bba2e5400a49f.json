@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "DELETE FROM groups\r\nWHERE id = $1\r\n",
+  "query": "DELETE FROM groups\nWHERE id = $1\n",
   "describe": {
     "columns": [],
     "parameters": {
@@ -10,5 +10,5 @@
     },
     "nullable": []
   },
-  "hash": "df06b6b6f015cad797c4d83d53787df3d7461226035293ed3dcb2905cad50695"
+  "hash": "8a0820830a00577b23fc3bcb63802c719f385b0c0a08b6c66c4bba2e5400a49f"
 }

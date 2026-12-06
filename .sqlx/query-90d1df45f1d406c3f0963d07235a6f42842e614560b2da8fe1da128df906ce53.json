@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT role AS \"role: Role\"\r\nFROM group_members\r\nWHERE group_id = $1\r\n    AND user_id = $2\r\n",
+  "query": "SELECT role AS \"role: Role\"\nFROM group_members\nWHERE group_id = $1\n    AND user_id = $2\n",
   "describe": {
     "columns": [
       {
@@ -35,5 +35,5 @@
       false
     ]
   },
-  "hash": "19288594d5566089c1a5b2555cd53d422f5ce36c20abf2845d42f61e12960d08"
+  "hash": "90d1df45f1d406c3f0963d07235a6f42842e614560b2da8fe1da128df906ce53"
 }
