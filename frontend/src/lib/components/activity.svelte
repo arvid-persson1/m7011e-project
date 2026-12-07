@@ -18,7 +18,7 @@
     let totalTime = $state(0)
 
     onMount(async () => {
-        totalTime = (activity.end ? activity.end : Date.now()/1000)-activity.start;
+        totalTime = (activity.end ? activity.end : Math.floor(Date.now()/1000))-activity.start;
         userinfo = await getUserInfo(activity.user); 
         group_name = (await getGroupInfo(activity.task_group)).name;
         

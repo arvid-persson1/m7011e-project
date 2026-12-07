@@ -1,4 +1,5 @@
 <script lang="ts">
+// A user as displayed in timeline
     import Userpic from "./userpic.svelte";
 
     let {username, pfpurl, statusemojie} = $props();

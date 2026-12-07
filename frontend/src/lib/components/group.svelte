@@ -1,4 +1,5 @@
 <script lang="ts">
+    // A group as seen in the group list
     import type { GroupInfo } from "#lib/fetcher.ts";
     import Profilepic from "./profilepic.svelte";
 

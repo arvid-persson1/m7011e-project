@@ -5,7 +5,8 @@
     let { data } = $props();
 
     function createNewTask(event:SubmitEvent) {
-        event.preventDefault();
+        event.preventDefault(); // Stop form from redirecting
+        // TODO: send API calls
     }
 
 </script>
