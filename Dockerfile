@@ -1,5 +1,10 @@
 FROM lukemathwalker/cargo-chef:0.1.78-rust-1.100-slim-bookworm AS base
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        pkg-config \
+        libssl-dev \
+        ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 
 FROM base AS planner
 COPY . .
@@ -16,11 +21,11 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --locked --release --bin ${SERVICE} && \
     cp target/release/${SERVICE} /service
 
-FROM debian:bookworm-slim AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates libssl3 \
-    && rm -rf /var/lib/apt/lists/*
+FROM gcr.io/distroless/cc-debian12:nonroot AS runtime
 LABEL org.opencontainers.image.source=https://github.com/arvid-persson1/m7011e-project
+COPY --from=builder /usr/lib/x86_64-linux-gnu/libssl.so.3    /usr/lib/x86_64-linux-gnu/libssl.so.3
+COPY --from=builder /usr/lib/x86_64-linux-gnu/libcrypto.so.3 /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt       /etc/ssl/certs/ca-certificates.crt
 EXPOSE 8000
 ENV ROCKET_ADDRESS=0.0.0.0 \
     ROCKET_PORT=8000
