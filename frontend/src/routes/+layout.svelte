@@ -58,6 +58,14 @@
 			font-family: "Zen Kaku Gothic New", sans-serif;
 			background-color: var(--lightgray);
 		}
+		.redbutton {
+			background-color: var(--red);
+			color: white;
+		}
+
+		.redbutton:hover {
+			background-color: var(--deep-red);
+		}
 		button:hover {
 			background-color: var(--accent-strong);
 		}

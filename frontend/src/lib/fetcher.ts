@@ -64,3 +64,25 @@ export async function getTasks(): Promise<Array<TaskInfo>> {
 export async function getTaskInfo(uuid:string) {
     return testTaskData[uuid];
 }
+
+export async function createGroup(name:string) {
+    let newId = (Math.floor(Math.random()*899+100)).toString();
+    return newId;
+}
+
+export async function getGroupTimeline(group:string) {
+    return {
+"ea65": [
+    {task_name: "Study", task_color: "ffdd11",task_emojie: "📖", start: 1796607000, end: 1796620000},
+    {task_name: "Gaming", task_color: "88ddff",task_emojie: "🕹️", start: 1796623600, end: 1796638600},
+],
+"f105":[
+    {task_name: "Gaming", task_color: "88ddff",task_emojie: "🕹️", start: 1796593600, end: 1796613600},
+    {task_name: "Gaming", task_color: "88ddff",task_emojie: "🕹️", start: 1796634000, end: null},
+],
+"53ba": [
+    {task_name: "Baking", task_color: "aaeebb",task_emojie: "🍪", start: 1796625000, end: 1796630000},
+    {task_name: "Baking", task_color: "aaeebb",task_emojie: "🍪", start: 1796679000, end: 1796685000},
+]
+}
+}

@@ -1,6 +1,11 @@
 <script lang="ts">
+    // This component takes in a from and to timestamp, alongside member user info,
+    // and fetches and displays the timeline
+
     import { onMount } from "svelte";
     import User from "./user.svelte";
+    import { getGroupTimeline, getUserInfo } from "#lib/fetcher.ts";
+    import {Modal, Trigger, Content} from "sv-popup";
     type Activity = {
         task_name: string,
         task_color: string,
@@ -16,25 +21,16 @@
         role: string
     }
 
-    let {timelines, memberData} : {timelines:{[key: string]: Array<Activity>}, memberData:Array<Member>} = $props()
+    let {groupID, from, to} : {groupID:string, from:number, to:number} = $props()
 
-    let from:number = $state(0);
-    let to:number = $state(0);
     let totalTime:number = $derived(to-from);
     let now:number = $state(0);
-    
-    let userMap:Map<string, Member> = $derived.by(getUserMap); 
 
-    function getUserMap() {
-        let map = new Map<string, Member>();
-        for(let member of memberData) {
-            map.set(member.user_id,member);
+    function getUserStatus(timelineData:{[key: string]: Array<Activity>}, id:string) {
+        if (!(id in timelineData)) {
+            throw Error("User not found");
         }
-        return map;
-    }
-
-    function getUserStatus(id:string) {
-        for(let activity of timelines[id]) {
+        for(let activity of timelineData[id]) {
             if (activity.end == null) {
                 return activity.task_emojie;
             }
@@ -51,6 +47,7 @@
         from = start;
         now = getNow();
         to = end;
+        
     }
 
     function getTimePercentage(time:number) {
@@ -96,9 +93,7 @@
     }
 
     onMount(()=>{
-        let now = getNow();//Date.now()/1000; //epoch seconds right now
-        let lastDay = now-3600*24; // 24h ago
-        show_period(lastDay,now+3600);
+        show_period(from,to);
     })
 
 </script>
@@ -130,19 +125,35 @@
                 </div>
             {/each}
         </div>
-        {#each Object.entries(timelines) as entry}
-            <div class="user">
-                <User username={userMap.get(entry[0])?.username} pfpurl={userMap.get(entry[0])?.pfp} statusemojie={getUserStatus(entry[0])}/>
-            </div>
-            <div class="linecontainer">
-                {#each entry[1] as activity}
-                    <div class="activity" style="left: {clamp100(getTimePercentage(activity.start))}%; background-color: #{activity.task_color}; width: {((activity.end ? activity.end : now) - Math.max(activity.start,from))/totalTime * 100}%;" title="{activity.task_name}">
-                        <span class="taskemojie">{activity.task_emojie}</span>
-                    </div>
-                {/each}
-                <div class="line"></div>
-            </div>
-        {/each}
+        {#await getGroupTimeline(groupID)}
+            <p>Loading...</p>
+        {:then timelineData} 
+            {#each Object.entries(timelineData) as entry}
+                <div class="user">
+                    {#await getUserInfo(entry[0])}
+                        <p>Loading...</p>
+                    {:then userInfo} 
+                        <User username={userInfo.username} pfpurl={userInfo.pfp} statusemojie={getUserStatus(timelineData,entry[0])}/>
+                    {/await}
+                </div>
+                <div class="linecontainer">
+                    {#each entry[1] as activity}
+                        <Modal basic>
+                            <Content>
+                                <h2>{activity.task_emojie} {activity.task_name}</h2>
+                                <p>More info here...</p>
+                            </Content>
+                            <Trigger>
+                                <div class="activity" style="left: {clamp100(getTimePercentage(activity.start))}%; background-color: #{activity.task_color}; width: {((activity.end ? activity.end : now) - Math.max(activity.start,from))/totalTime * 100}%;" title="{activity.task_name}">
+                                    <span class="taskemojie">{activity.task_emojie}</span>
+                                </div>
+                            </Trigger>
+                        </Modal>
+                    {/each}
+                    <div class="line"></div>
+                </div>
+            {/each}
+        {/await}
     </div>
 </div>
 

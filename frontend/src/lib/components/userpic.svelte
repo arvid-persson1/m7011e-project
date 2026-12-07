@@ -1,4 +1,5 @@
 <script lang="ts">
+    // Component to show a username + pfp, with optional status emojie
     import Profilepic from "./profilepic.svelte";
 
     let {pfpurl, size = 50, username, statusemojie}:{pfpurl: string, size?:number, statusemojie?:string, username:string} = $props();

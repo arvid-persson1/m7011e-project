@@ -1,30 +1,86 @@
 <script lang="ts">
     import Header from "#lib/components/header.svelte";
     import Timeline from "#lib/components/timeline.svelte";
+    import { Modal, Content, Trigger } from "sv-popup";
     let { data } = $props();
+
+    function createNewTask(event:SubmitEvent) {
+        event.preventDefault();
+    }
+
 </script>
 <Header/>
 <main>
 <h1>{data.groupInfo.name}</h1>
 <h2>Timeline</h2>
-<Timeline timelines={{
-"ea65": [
-    {task_name: "Study", task_color: "ffdd11",task_emojie: "📖", start: 1796307000, end: 1796320000},
-    {task_name: "Gaming", task_color: "88ddff",task_emojie: "🕹️", start: 1796323600, end: 1796338600},
-],
-"f105":[
-    {task_name: "Gaming", task_color: "88ddff",task_emojie: "🕹️", start: 1796293600, end: 1796313600},
-    {task_name: "Gaming", task_color: "88ddff",task_emojie: "🕹️", start: 1796364000, end: null},
-],
-"53ba": [
-    {task_name: "Baking", task_color: "aaeebb",task_emojie: "🍪", start: 1796325000, end: 1796330000},
-    {task_name: "Baking", task_color: "aaeebb",task_emojie: "🍪", start: 1796379000, end: 1796385000},
-]
-}}
-memberData={[
-    {user_id: "ea65", username: "James", pfp: "/testpfp/person.png", role: ""},
-    {user_id: "f105", username: "Miranda", pfp: "/testpfp/person2.png", role: ""},
-    {user_id: "53ba", username: "Leif", pfp: "/testpfp/person3.png", role: ""},
-]}
-/>
+<Timeline groupID={data.groupID} from={Date.now()/1000 - 3600*24} to={Date.now()/1000+3600} />
+<div class="actions">
+    <Modal basic>
+        <Content>
+            <h2>Invite created!</h2>
+            <p>...Invite link</p>
+            <button>Copy link</button>
+        </Content>
+        <Trigger>
+            <button>Invite</button>
+        </Trigger>
+    </Modal>
+
+    <Modal basic>
+        <Content>
+            <form action="" onsubmit={createNewTask}>
+                <h2>Create new task</h2>
+                <div>
+                    <label for="text">Name of task</label>
+                    <input type="text" name="name" id="name">
+                </div>
+                <div>
+                    <label for="color">Task color</label>
+                    <input type="color" name="color" id="color">
+                </div>
+                <div>
+                    <label for="emojie">Task emojie</label>
+                    <input type="text" name="emojie" id="emojie" maxlength="1">
+                </div>
+                <button>Create</button>
+            </form>
+            
+        </Content>
+        <Trigger>
+            <button>New task</button>
+        </Trigger>
+    </Modal>
+    <Modal basic>
+        <Content>
+            <h2>Are you sure you want to leave?</h2>
+            <button class="redbutton">Yes</button>
+            <button>Cancel</button>
+        </Content>
+        <Trigger>
+            <button class="redbutton">Leave group</button>
+        </Trigger>
+    </Modal>
+    
+</div>
 </main>
+
+<style>
+    form {
+        display: flex;
+        flex-direction: column;
+        font-size: larger;
+        gap: var(--padding-m);
+    }
+    form > div {
+        display: flex;
+        flex-direction: column;    
+    }
+    input {
+        font-size: larger;
+    }
+    .actions {
+        margin-top: var(--padding-l);
+        display: flex;
+        gap: var(--padding-m);
+    }
+</style>

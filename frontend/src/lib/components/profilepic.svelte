@@ -12,7 +12,7 @@
     }
 </script>
 
-<div class="image-container" style="width: {size}; height: {size};">
+<div class="image-container" style="width: {size}px; height: {size}px;">
     {#if imageurl}
         <img src="{imageurl}" alt="" height="{size}">
     {:else}

@@ -56,7 +56,7 @@
                         <div class="pulse pulse2" style="background-color: #{taskInfo.color};"></div>
                     </div>
                     <p class="progress">{taskInfo.name} for {formatTime(time)}.</p>
-                    <button onclick={stopActivity} class="stopbutton">Stop {taskInfo.name}</button>
+                    <button onclick={stopActivity} class="redbutton">Stop {taskInfo.name}</button>
                 {/await}
             </div>
             
@@ -102,15 +102,6 @@
     .hero {
         margin-block: 4rem;
         text-align: center;
-    }
-
-    .stopbutton {
-        background-color: var(--red);
-        color: white;
-    }
-
-    .stopbutton:hover {
-        background-color: var(--deep-red);
     }
 
     .start {
