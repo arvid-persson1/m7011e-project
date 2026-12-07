@@ -67,7 +67,7 @@ spec:
                   key: POSTGRES_PASSWORD
           volumeMounts:
             - name: postgresdb
-              mountPath: /var/lib/postgresql/data
+              mountPath: /var/lib/postgresql
             - name: run
               mountPath: /var/run/postgresql
             - name: tmp
