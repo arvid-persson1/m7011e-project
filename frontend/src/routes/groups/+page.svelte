@@ -5,7 +5,7 @@
     import { Content, Modal, Trigger } from "sv-popup";
     import {goto} from "$app/navigation";
     function groupFormSubmitted(event:SubmitEvent) {
-        event.preventDefault();
+        event.preventDefault(); // Stop form from redirecting
         let name = (document.getElementById("name") as HTMLInputElement).value;
 
         createGroup(name).then((id) => {
