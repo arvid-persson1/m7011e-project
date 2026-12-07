@@ -10,8 +10,7 @@ COPY --from=planner /app/recipe.json recipe.json
 ARG SERVICE
 ENV SQLX_OFFLINE=true
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    cargo chef cook --release --bin ${SERVICE} \
-
+    cargo chef cook --release --bin ${SERVICE}
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --locked --release --bin ${SERVICE} && \
