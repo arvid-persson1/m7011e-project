@@ -16,7 +16,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --locked --release --bin ${SERVICE} && \
     cp target/release/${SERVICE} /service
 
-FROM gcr.io/distroless/cc-debian12:nonroot AS runtime
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates libssl3 \
+    && rm -rf /var/lib/apt/lists/*
 LABEL org.opencontainers.image.source=https://github.com/arvid-persson1/m7011e-project
 EXPOSE 8000
 ENV ROCKET_ADDRESS=0.0.0.0 \
