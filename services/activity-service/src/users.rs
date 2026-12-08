@@ -1,0 +1,144 @@
+//! Access to the user service, which owns users, groups and membership.
+//!
+//! Requests are made on behalf of the caller by forwarding their `authorization` header, so the user service applies
+//! its own visibility rules.
+
+use {
+    crate::error::Error,
+    reqwest::{Client, StatusCode, header::AUTHORIZATION},
+    rocket::{
+        Request, State, async_trait, error,
+        http::Status,
+        request::{FromRequest, Outcome},
+        serde::{Deserialize, json::from_slice, uuid::Uuid},
+    },
+};
+
+/// Shared HTTP client for the user service, managed by Rocket.
+pub(crate) struct UserServiceClient {
+    /// Base URL of the user service.
+    base_url: String,
+    /// The underlying HTTP client.
+    http: Client,
+}
+
+impl UserServiceClient {
+    /// Construct a client for the user service at `base_url`.
+    pub(crate) fn new(base_url: String) -> Self {
+        Self { base_url, http: Client::new() }
+    }
+}
+
+/// Request guard giving access to the user service on behalf of the caller.
+pub(crate) struct UserService<'r> {
+    /// The shared client.
+    client: &'r UserServiceClient,
+    /// The caller's `authorization` header, forwarded as-is.
+    authorization: &'r str,
+}
+
+#[async_trait]
+impl<'r> FromRequest<'r> for UserService<'r> {
+    type Error = ();
+
+    async fn from_request(request: &'r Request<'_>) -> Outcome<Self, Self::Error> {
+        let Outcome::Success(client) = request.guard::<&State<UserServiceClient>>().await else {
+            return Outcome::Error((Status::InternalServerError, ()));
+        };
+
+        let Some(authorization) = request.headers().get_one("authorization") else {
+            return Outcome::Error((Status::Unauthorized, ()));
+        };
+
+        Outcome::Success(Self { client: client.inner(), authorization })
+    }
+}
+
+impl UserService<'_> {
+    /// Perform a `GET` request to `path` on the user service and return the body of a successful response.
+    ///
+    /// # Errors
+    ///
+    /// - [`Forbidden`](Error::Forbidden) if the user service responds with 403.
+    /// - [`NotFound`](Error::NotFound) if the user service responds with 404.
+    /// - [`Internal`](Error::Internal) if the request fails or the user service responds otherwise unsuccessfully.
+    async fn get(&self, path: &str) -> Result<Vec<u8>, Error> {
+        let internal = |err| {
+            error!("user service request to {path} failed: {err}");
+            Error::internal()
+        };
+
+        let response = self
+            .client
+            .http
+            .get(format!("{}{path}", self.client.base_url))
+            .header(AUTHORIZATION, self.authorization)
+            .send()
+            .await
+            .map_err(internal)?;
+
+        match response.status() {
+            status if status.is_success() => {
+                response.bytes().await.map(Vec::from).map_err(internal)
+            },
+            StatusCode::FORBIDDEN => Err(Error::forbidden()),
+            StatusCode::NOT_FOUND => Err(Error::not_found()),
+            status => {
+                error!("user service request to {path} failed: {status}");
+                Err(Error::internal())
+            },
+        }
+    }
+
+    /// Get the IDs of all groups the caller is a member of.
+    ///
+    /// # Errors
+    ///
+    /// - [`Internal`](Error::Internal) if the user service cannot be reached or responds unexpectedly.
+    pub(crate) async fn groups(&self) -> Result<Vec<Uuid>, Error> {
+        /// Relevant part of an entry returned by the user service's `GET /api/groups`.
+        #[derive(Deserialize)]
+        struct GroupEntry {
+            /// The group ID.
+            id: Uuid,
+        }
+
+        let body = self.get("/api/groups").await?;
+        let groups: Vec<GroupEntry> = from_slice(&body).map_err(|err| {
+            error!("malformed response from user service: {err}");
+            Error::internal()
+        })?;
+
+        Ok(groups.into_iter().map(|GroupEntry { id }| id).collect())
+    }
+
+    /// Ensure the caller is a member of `group_id`.
+    ///
+    /// # Errors
+    ///
+    /// - [`Forbidden`](Error::Forbidden) if they aren't a member.
+    /// - [`Internal`](Error::Internal) if the user service cannot be reached or responds unexpectedly.
+    pub(crate) async fn ensure_member(&self, group_id: Uuid) -> Result<(), Error> {
+        self.groups()
+            .await?
+            .contains(&group_id)
+            .ok_or_else(Error::forbidden)
+    }
+
+    /// Ensure `viewer` (the caller) can see `target`.
+    ///
+    /// Users can of course see themselves, or else any user they share a group with.
+    ///
+    /// # Errors
+    ///
+    /// - [`Forbidden`](Error::Forbidden) if they are different and do not share a group.
+    /// - [`NotFound`](Error::NotFound) if `target` does not exist.
+    /// - [`Internal`](Error::Internal) if the user service cannot be reached or responds unexpectedly.
+    pub(crate) async fn ensure_can_see(&self, viewer: Uuid, target: Uuid) -> Result<(), Error> {
+        if viewer == target {
+            Ok(())
+        } else {
+            self.get(&format!("/api/user/{target}")).await.map(|_| ())
+        }
+    }
+}

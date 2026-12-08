@@ -1,0 +1,101 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n    a.user_id,\n    t.group_id AS task_group,\n    t.name AS task_name,\n    t.color AS task_color,\n    t.emoji AS task_emoji,\n    a.start_time,\n    a.end_time\nFROM activities a\nJOIN tasks t ON t.id = a.task_id\nWHERE t.group_id = ANY($1)\nORDER BY a.start_time DESC\nLIMIT $2\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "activities",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "task_group",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "group_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "task_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "task_color",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "color"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "task_emoji",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "emoji"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "start_time",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "activities",
+            "name": "start_time"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "end_time",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "activities",
+            "name": "end_time"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "39ac729d98321ef670881fef3b276e07e87fc595d541c1f12140a63b5ff901ea"
+}

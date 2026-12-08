@@ -48,7 +48,7 @@ async fn rocket() -> _ {
     let db_url = env_var("DATABASE_URL").expect("DATABASE_URL must be set");
     // FIXME: Assumes they don't end with `/`.
     let issuer_url = env_var("KEYCLOAK_ISSUER_URL").expect("KEYCLOAK_ISSUER_URL must be set");
-    let client_id = env_var("KEYCLOAK_CLEINT_ID").expect("KEYCLOAK_CLEINT_ID must be set");
+    let client_id = env_var("KEYCLOAK_CLIENT_ID").expect("KEYCLOAK_CLIENT_ID must be set");
 
     let (pool, validator) = join!(
         async {

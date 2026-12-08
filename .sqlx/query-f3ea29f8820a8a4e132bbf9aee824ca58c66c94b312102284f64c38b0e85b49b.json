@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COUNT(*) AS \"count!\"\nFROM activities a\nJOIN tasks t ON t.id = a.task_id\nWHERE t.group_id = $1\n    AND a.end_time IS NULL\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f3ea29f8820a8a4e132bbf9aee824ca58c66c94b312102284f64c38b0e85b49b"
+}

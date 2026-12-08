@@ -1,0 +1,190 @@
+//! Operations on tasks.
+
+use {
+    crate::{Claims, error::Error, users::UserService},
+    auth::Authenticated,
+    rocket::{
+        State, delete, get,
+        http::Status,
+        post,
+        serde::{Deserialize, Serialize, json::Json, uuid::Uuid},
+    },
+    sqlx::{PgPool, query_file, query_file_as, query_file_scalar},
+};
+
+/// Maximum allowed length of a task name.
+const MAX_TASK_NAME_LENGTH: usize = 64;
+
+/// Length of a hex color string.
+const HEX_COLOR_LENGTH: usize = 6;
+
+/// Extract a single `char` emoji from a database text column.
+///
+/// # Errors
+///
+/// - [`Internal`](Error::Internal) if `raw` does not contain exactly one character.
+pub(crate) fn parse_emoji(raw: &str) -> Result<char, Error> {
+    let mut chars = raw.chars();
+    match (chars.next(), chars.next()) {
+        (Some(emoji), None) => Ok(emoji),
+        _ => Err(Error::internal()),
+    }
+}
+
+/// Get the group owning `task_id`.
+///
+/// # Errors
+///
+/// - [`NotFound`](Error::NotFound) if the task doesn't exist.
+/// - [`Internal`](Error::Internal) for possible unspecified reasons.
+pub(crate) async fn get_task_group(pool: &PgPool, task_id: Uuid) -> Result<Uuid, Error> {
+    query_file_scalar!("queries/tasks/get_group.sql", task_id)
+        .fetch_one(pool)
+        .await
+        .map_err(Into::into)
+}
+
+/// Response type of task endpoints.
+#[derive(Serialize)]
+pub(crate) struct TaskResponse {
+    /// The task ID.
+    id: Uuid,
+    /// The task name.
+    name: String,
+    /// The 6-character hex color of the task.
+    color: String,
+    /// The single-character emoji of the task.
+    emoji: char,
+    /// The group ID owning the task.
+    group: Uuid,
+}
+
+/// Get all tasks belonging to `groups`, given as `?groups=id1&groups=id2`.
+///
+/// # Errors
+///
+/// - [`Forbidden`](Error::Forbidden) if the user isn't a member of every group.
+/// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[get("/api/tasks?<groups>")]
+pub(crate) async fn list_tasks(
+    groups: Vec<Uuid>,
+    _user: Authenticated<Claims>,
+    users: UserService<'_>,
+    pool: &State<PgPool>,
+) -> Result<Json<Vec<TaskResponse>>, Error> {
+    struct TaskRow {
+        id: Uuid,
+        name: String,
+        color: String,
+        emoji: String,
+        group_id: Uuid,
+    }
+
+    let member_of = users.groups().await?;
+    if !groups.iter().all(|group_id| member_of.contains(group_id)) {
+        return Err(Error::forbidden());
+    }
+
+    let row_to_res = |TaskRow { id, name, color, emoji, group_id }| {
+        Ok(TaskResponse {
+            id,
+            name,
+            color,
+            emoji: parse_emoji(&emoji)?,
+            group: group_id,
+        })
+    };
+
+    query_file_as!(TaskRow, "queries/tasks/list.sql", &groups)
+        .fetch_all(&**pool)
+        .await?
+        .into_iter()
+        .map(row_to_res)
+        .collect::<Result<_, _>>()
+        .map(Json)
+}
+
+/// Request body for [`create_task`].
+#[derive(Deserialize)]
+pub(crate) struct TaskCreate {
+    /// The task name.
+    name: String,
+    /// The 6-character hex color.
+    color: String,
+    /// The single-character emoji of the task.
+    emoji: char,
+    /// The group ID owning the task.
+    group: Uuid,
+}
+
+/// Create a task in a group.
+///
+/// # Errors
+///
+/// - [`BadRequest`](Error::BadRequest) if the trimmed `name` is empty or longer than [`MAX_TASK_NAME_LENGTH`], or if
+///   `color` is not 6 hex digits.
+/// - [`Forbidden`](Error::Forbidden) if the user isn't a member of the group.
+/// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[post("/api/task", data = "<body>")]
+pub(crate) async fn create_task(
+    body: Json<TaskCreate>,
+    _user: Authenticated<Claims>,
+    users: UserService<'_>,
+    pool: &State<PgPool>,
+) -> Result<Json<TaskResponse>, Error> {
+    let Json(TaskCreate { name, color, emoji, group }) = body;
+
+    let name = name.trim();
+    if name.is_empty() || name.len() > MAX_TASK_NAME_LENGTH {
+        return Err(Error::bad_request("invalid task name"));
+    }
+
+    if color.len() != HEX_COLOR_LENGTH || !color.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(Error::bad_request("invalid task color"));
+    }
+    let color = color.to_ascii_lowercase();
+
+    users.ensure_member(group).await?;
+
+    let id = query_file_scalar!(
+        "queries/tasks/create.sql",
+        group,
+        name,
+        color,
+        emoji.to_string(),
+    )
+    .fetch_one(&**pool)
+    .await?;
+
+    Ok(Json(TaskResponse {
+        id,
+        name: name.to_owned(),
+        color,
+        emoji,
+        group,
+    }))
+}
+
+/// Delete `task_id` along with all its activities.
+///
+/// # Errors
+///
+/// - [`NotFound`](Error::NotFound) if the task doesn't exist.
+/// - [`Forbidden`](Error::Forbidden) if the user isn't a member of the task's group.
+/// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[delete("/api/task/<task_id>")]
+pub(crate) async fn delete_task(
+    task_id: Uuid,
+    _user: Authenticated<Claims>,
+    users: UserService<'_>,
+    pool: &State<PgPool>,
+) -> Result<Status, Error> {
+    let group_id = get_task_group(pool, task_id).await?;
+    users.ensure_member(group_id).await?;
+
+    query_file!("queries/tasks/delete.sql", task_id)
+        .execute(&**pool)
+        .await
+        .map(|_| Status::NoContent)
+        .map_err(Into::into)
+}

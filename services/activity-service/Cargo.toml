@@ -6,9 +6,12 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-rocket.workspace = true
-serde.workspace = true
+rocket = { workspace = true, features = ["json", "uuid"] }
 sqlx = { workspace = true, features = ["derive", "macros", "migrate", "postgres", "uuid"] }
+auth = { workspace = true }
+tokio = { workspace = true, features = ["macros"] }
+serde = { workspace = true, features = ["derive"] }
+reqwest = { version = "0.12.28", default-features = false }
 
 [lints]
 workspace = true

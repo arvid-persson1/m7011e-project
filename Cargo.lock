@@ -6,9 +6,12 @@ version = 4
 name = "activity-service"
 version = "0.1.0"
 dependencies = [
+ "auth",
+ "reqwest",
  "rocket",
  "serde",
  "sqlx",
+ "tokio",
 ]
 
 [[package]]
