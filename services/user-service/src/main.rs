@@ -46,9 +46,15 @@ const PUBLIC_BASE_URL: &str = "https://group-1-m7011e-ltu.se/";
 #[launch]
 async fn rocket() -> _ {
     let db_url = env_var("DATABASE_URL").expect("DATABASE_URL must be set");
-    // FIXME: Assumes they don't end with `/`.
-    let issuer_url = env_var("KEYCLOAK_ISSUER_URL").expect("KEYCLOAK_ISSUER_URL must be set");
-    let client_id = env_var("KEYCLOAK_CLIENT_ID").expect("KEYCLOAK_CLIENT_ID must be set");
+    let issuer_url = {
+        let mut url = env_var("KEYCLOAK_ISSUER_URL").expect("KEYCLOAK_ISSUER_URL must be set");
+        #[expect(clippy::unwrap_used, reason = "Just validated.")]
+        if url.ends_with('/') {
+            _ = url.pop().unwrap();
+        }
+        url
+    };
+
 
     let (pool, validator) = join!(
         async {
@@ -66,7 +72,7 @@ async fn rocket() -> _ {
             pool
         },
         async {
-            validator(issuer_url, client_id)
+            validator(issuer_url, "user-service".into())
                 .await
                 .expect("OIDC discovery failed")
         },
