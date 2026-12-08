@@ -88,7 +88,7 @@ pub(crate) async fn get_group(
     }
 
     ensure_user(pool, &user.claims).await?;
-    ensure_member(pool, user.claims.sub, group_id).await?;
+    ensure_member(pool, user.claims.user_id(), group_id).await?;
 
     let row_to_res = |GroupRow { name, has_image }| GroupResponse {
         name,
@@ -122,7 +122,7 @@ pub(crate) async fn get_group_image(
     }
 
     ensure_user(pool, &user.claims).await?;
-    ensure_member(pool, user.claims.sub, group_id).await?;
+    ensure_member(pool, user.claims.user_id(), group_id).await?;
 
     let row = query_file_as!(ImageRow, "queries/groups/get_image.sql", group_id)
         .fetch_one(&**pool)
@@ -173,7 +173,7 @@ pub(crate) async fn get_members(
     }
 
     ensure_user(pool, &user.claims).await?;
-    ensure_member(pool, user.claims.sub, group_id).await?;
+    ensure_member(pool, user.claims.user_id(), group_id).await?;
 
     let row_to_res = |MemberRow { id, username, has_pfp, role }| MemberResponse {
         user_id: id,
@@ -228,7 +228,7 @@ pub(crate) async fn get_user_groups(
     query_file_as!(
         GroupRow,
         "queries/membership/get_user_groups.sql",
-        user.claims.sub
+        user.claims.user_id()
     )
     .fetch_all(&**pool)
     .await
@@ -259,7 +259,7 @@ pub(crate) async fn create_group(
         return Err(Error::bad_request("invalid group name"));
     }
 
-    query_file_scalar!("queries/groups/create.sql", name, user.claims.sub)
+    query_file_scalar!("queries/groups/create.sql", name, user.claims.user_id())
         .fetch_one(&**pool)
         .await
         .map(Json)
@@ -290,7 +290,7 @@ pub(crate) async fn update_group(
 ) -> Result<Status, Error> {
     ensure_user(pool, &user.claims).await?;
 
-    let role = get_role(pool, group_id, user.claims.sub).await?;
+    let role = get_role(pool, group_id, user.claims.user_id()).await?;
     if !role.can_change_group_info() {
         return Err(Error::forbidden());
     }
@@ -323,7 +323,7 @@ pub(crate) async fn set_group_image(
     ensure_user(pool, &user.claims).await?;
     ensure_group_image_size(body.len())?;
 
-    let role = get_role(pool, group_id, user.claims.sub).await?;
+    let role = get_role(pool, group_id, user.claims.user_id()).await?;
     if !role.can_change_group_info() {
         return Err(Error::forbidden());
     }
@@ -356,7 +356,7 @@ pub(crate) async fn delete_group(
     pool: &State<PgPool>,
 ) -> Result<Status, Error> {
     ensure_user(pool, &user.claims).await?;
-    ensure_owner(pool, user.claims.sub, group_id).await?;
+    ensure_owner(pool, user.claims.user_id(), group_id).await?;
 
     query_file!("queries/groups/delete.sql", group_id)
         .execute(&**pool)
@@ -403,7 +403,7 @@ pub(crate) async fn update_member(
     query_file!(
         "queries/membership/update.sql",
         group_id,
-        user.claims.sub,
+        user.claims.user_id(),
         role as _,
     )
     .execute(&**pool)
@@ -433,8 +433,8 @@ pub(crate) async fn remove_member(
     pool: &State<PgPool>,
 ) -> Result<Status, Error> {
     ensure_user(pool, &user.claims).await?;
-    if user_id != user.claims.sub {
-        let role = get_role(pool, group_id, user.claims.sub).await?;
+    if user_id != user.claims.user_id() {
+        let role = get_role(pool, group_id, user.claims.user_id()).await?;
         if !role.can_kick() || role <= get_role(pool, group_id, user_id).await? {
             return Err(Error::forbidden());
         }

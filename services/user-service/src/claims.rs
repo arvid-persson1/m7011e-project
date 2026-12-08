@@ -4,18 +4,33 @@ use rocket::serde::{Deserialize, de::IgnoredAny, uuid::Uuid};
 
 /// User claims from Keycloak.
 #[derive(Debug, Deserialize)]
-#[expect(dead_code, reason = "Must exist for deserialization.")]
 pub(crate) struct Claims {
     /// Subject—user identity.
-    pub sub: Uuid,
+    sub: Uuid,
     /// Expiration time.
-    pub exp: IgnoredAny,
+    #[serde(rename = "exp")]
+    _exp: IgnoredAny,
     /// Issued at.
-    pub iat: IgnoredAny,
+    #[serde(rename = "iat")]
+    _iat: IgnoredAny,
     /// Audience.
-    pub aud: IgnoredAny,
+    #[serde(rename = "aud")]
+    _aud: IgnoredAny,
     /// Issuer.
-    pub iss: IgnoredAny,
+    #[serde(rename = "iss")]
+    _iss: IgnoredAny,
     /// User's preferred username, used to instantiate their account if not present in the database.
-    pub preferred_username: String,
+    preferred_username: String,
+}
+
+impl Claims {
+    /// Get the authenticated user's ID.
+    pub(crate) const fn user_id(&self) -> Uuid {
+        self.sub
+    }
+
+    /// Get the authenticated user's preferred username.
+    pub(crate) fn preferred_username(&self) -> &str {
+        &self.preferred_username
+    }
 }

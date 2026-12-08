@@ -28,12 +28,12 @@ pub(crate) async fn create_invite(
     pool: &State<PgPool>,
 ) -> Result<Json<Uuid>, Error> {
     ensure_user(pool, &user.claims).await?;
-    let role = get_role(pool, group_id, user.claims.sub).await?;
+    let role = get_role(pool, group_id, user.claims.user_id()).await?;
     if !role.can_invite() {
         return Err(Error::forbidden());
     }
 
-    query_file_scalar!("queries/invites/create.sql", group_id, user.claims.sub)
+    query_file_scalar!("queries/invites/create.sql", group_id, user.claims.user_id())
         .fetch_one(&**pool)
         .await
         .map(Json)
@@ -113,7 +113,7 @@ pub(crate) async fn describe_invite(
         InviteRow,
         "queries/invites/describe.sql",
         invite_id,
-        user.claims.sub
+        user.claims.user_id()
     )
     .fetch_one(&**pool)
     .await
@@ -134,7 +134,7 @@ pub(crate) async fn use_invite(
     pool: &State<PgPool>,
 ) -> Result<Status, Error> {
     ensure_user(pool, &user.claims).await?;
-    query_file!("queries/invites/consume.sql", invite_id, user.claims.sub)
+    query_file!("queries/invites/consume.sql", invite_id, user.claims.user_id())
         .execute(&**pool)
         .await
         .map(|_| Status::NoContent)

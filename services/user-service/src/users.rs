@@ -26,8 +26,8 @@ use {
 pub(crate) async fn ensure_user(pool: &PgPool, claims: &Claims) -> Result<(), Error> {
     query_file!(
         "queries/users/instantiate.sql",
-        claims.sub,
-        claims.preferred_username,
+        claims.user_id(),
+        claims.preferred_username(),
     )
     .execute(pool)
     .await
@@ -91,7 +91,7 @@ pub(crate) async fn get_user(
     }
 
     ensure_user(pool, &user.claims).await?;
-    ensure_can_see(pool, user.claims.sub, user_id).await?;
+    ensure_can_see(pool, user.claims.user_id(), user_id).await?;
 
     let row_to_res = |UserRow { username, has_pfp }| UserResponse {
         username,
@@ -125,7 +125,7 @@ pub(crate) async fn get_user_pfp(
     }
 
     ensure_user(pool, &user.claims).await?;
-    ensure_can_see(pool, user.claims.sub, user_id).await?;
+    ensure_can_see(pool, user.claims.user_id(), user_id).await?;
 
     let row = query_file_as!(PfpRow, "queries/users/get_pfp.sql", user_id)
         .fetch_one(&**pool)
@@ -159,7 +159,7 @@ pub(crate) async fn set_user_pfp(
     content_type: &ContentType,
 ) -> Result<Status, Error> {
     ensure_user(pool, &user.claims).await?;
-    ensure_self(user.claims.sub, user_id)?;
+    ensure_self(user.claims.user_id(), user_id)?;
     ensure_pfp_size(body.len())?;
 
     let extension = extension(content_type)?;
