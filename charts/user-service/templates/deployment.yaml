@@ -38,6 +38,8 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.database.existingSecret }}
                   key: {{ .Values.database.secretKey }}
+            - name: KEYCLOAK_ISSUER_URL
+              value: {{ .Values.keycloak.issuerUrl | quote }}
           livenessProbe:
             httpGet:
               path: /health

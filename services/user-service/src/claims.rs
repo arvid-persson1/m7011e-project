@@ -10,6 +10,7 @@ pub(crate) struct Claims {
     /// Expiration time.
     #[serde(rename = "exp")]
     _exp: IgnoredAny,
+    // TODO: Is this needed?
     /// Issued at.
     #[serde(rename = "iat")]
     _iat: IgnoredAny,

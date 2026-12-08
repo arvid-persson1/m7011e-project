@@ -17,6 +17,9 @@ database:
   existingSecret: user-service-postgres-credentials
   secretKey: USER_SERVICE_DATABASE_URL
 
+keycloak:
+  issuerUrl: https://auth.group-1-m7011e-ltu.se/realms/time-tracker
+
 resources:
   requests:
     cpu: 100m
