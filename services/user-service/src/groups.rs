@@ -2,7 +2,8 @@
 
 use {
     crate::{
-        Claims, PUBLIC_BASE_URL,
+        PUBLIC_BASE_URL,
+        claims::Claims,
         error::Error,
         image::{ImageResponse, ensure_group_image_size, extension},
         role::Role,
@@ -15,6 +16,7 @@ use {
         patch, post, put,
         serde::{Deserialize, Serialize, json::Json, uuid::Uuid},
     },
+    rocket_okapi::{JsonSchema, openapi},
     sqlx::{PgPool, query_file, query_file_as, query_file_scalar},
 };
 
@@ -59,7 +61,7 @@ async fn ensure_owner(pool: &PgPool, user_id: Uuid, group_id: Uuid) -> Result<()
 }
 
 /// Response type of [`get_group`].
-#[derive(Serialize)]
+#[derive(Serialize, JsonSchema)]
 pub(crate) struct GroupResponse {
     /// The group's name.
     name: String,
@@ -73,6 +75,7 @@ pub(crate) struct GroupResponse {
 ///
 /// - [`Forbidden`](Error::Forbidden) if the user isn't a member.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[get("/api/group/<group_id>")]
 pub(crate) async fn get_group(
     group_id: Uuid,
@@ -106,6 +109,7 @@ pub(crate) async fn get_group(
 /// - [`Forbidden`](Error::Forbidden) if the user isn't a member.
 /// - [`NotFound`](Error::NotFound) if the group has no image.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[get("/api/group/<group_id>/image")]
 pub(crate) async fn get_group_image(
     group_id: Uuid,
@@ -136,7 +140,7 @@ pub(crate) async fn get_group_image(
 }
 
 /// Response type of [`get_members`].
-#[derive(Serialize)]
+#[derive(Serialize, JsonSchema)]
 pub(crate) struct MemberResponse {
     /// The ID of the user.
     user_id: Uuid,
@@ -154,6 +158,7 @@ pub(crate) struct MemberResponse {
 ///
 /// - [`Forbidden`](Error::Forbidden) if the user isn't a member.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[get("/api/group/<group_id>/members")]
 pub(crate) async fn get_members(
     group_id: Uuid,
@@ -185,7 +190,7 @@ pub(crate) async fn get_members(
 }
 
 /// Response type of [`get_user_groups`].
-#[derive(Serialize)]
+#[derive(Serialize, JsonSchema)]
 pub(crate) struct UserGroupResponse {
     /// The ID of thr group.
     id: Uuid,
@@ -200,6 +205,7 @@ pub(crate) struct UserGroupResponse {
 /// # Errors
 ///
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[get("/api/groups")]
 pub(crate) async fn get_user_groups(
     user: Authenticated<Claims>,
@@ -239,6 +245,7 @@ const MAX_GROUP_NAME_LENGTH: usize = 64;
 ///
 /// - [`BadRequest`](Error::BadRequest) if the trimmed `name` is empty or longer than [`MAX_GROUP_NAME_LENGTH`].
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[post("/api/group", data = "<name>")]
 pub(crate) async fn create_group(
     name: String,
@@ -260,7 +267,7 @@ pub(crate) async fn create_group(
 }
 
 /// Request body for [`update_group`].
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 pub(crate) struct GroupUpdate {
     /// The new name of the group if it is to be updated.
     name: Option<String>,
@@ -273,6 +280,7 @@ pub(crate) struct GroupUpdate {
 /// - [`NotFound`](Error::NotFound) if the group doesn't exist or the user isn't a member.
 /// - [`Forbidden`](Error::Forbidden) if the user's role cannot change group information.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[patch("/api/group/<group_id>", data = "<body>")]
 pub(crate) async fn update_group(
     group_id: Uuid,
@@ -303,6 +311,7 @@ pub(crate) async fn update_group(
 /// - [`Forbidden`](Error::Forbidden) if the user's role cannot change group information.
 /// - [`BadRequest`](Error::BadRequest) if the image or content type is rejected.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[put("/api/group/<group_id>/pfp", data = "<body>")]
 pub(crate) async fn set_group_image(
     group_id: Uuid,
@@ -339,6 +348,7 @@ pub(crate) async fn set_group_image(
 ///
 /// - [`Forbidden`](Error::Forbidden) if the user isn't the owner.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[delete("/api/group/<group_id>")]
 pub(crate) async fn delete_group(
     group_id: Uuid,
@@ -356,7 +366,7 @@ pub(crate) async fn delete_group(
 }
 
 /// Request body for [`update_member`].
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 pub(crate) struct MemberUpdate {
     /// The new role if it is to be updated.
     role: Option<Role>,
@@ -370,6 +380,7 @@ pub(crate) struct MemberUpdate {
 /// - [`Forbidden`](Error::Forbidden) if a requested role is greater than or equal to the target user's current role,
 ///   or if the user's role can't assign roles.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[patch("/api/group/<group_id>/members/<user_id>", data = "<body>")]
 pub(crate) async fn update_member(
     group_id: Uuid,
@@ -413,6 +424,7 @@ pub(crate) async fn update_member(
 /// - [`Forbidden`](Error::Forbidden) if removing another member and the caller lacks kick permission or has a role
 ///   less than or equal to the target's role.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[delete("/api/group/<group_id>/members/<user_id>")]
 pub(crate) async fn remove_member(
     group_id: Uuid,

@@ -2,13 +2,14 @@
 
 use {
     rocket::serde::{Deserialize, Serialize},
+    rocket_okapi::JsonSchema,
     sqlx::Type as SqlxType,
 };
 
 /// A user's role in a group.
 ///
 /// This type does not encode their possible status as the group's owner.
-#[derive(PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, SqlxType)]
+#[derive(PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, SqlxType, JsonSchema)]
 #[sqlx(type_name = "group_role", rename_all = "snake_case")]
 pub(crate) enum Role {
     /// A regular member—the lowest role.

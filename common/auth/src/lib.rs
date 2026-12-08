@@ -31,6 +31,16 @@
 //! }
 //! ```
 
+#[cfg(feature = "openapi")]
+use rocket_okapi::{
+    OpenApiError,
+    r#gen::OpenApiGenerator,
+    okapi::{
+        map,
+        openapi3::{Object, RefOr, Response, Responses, SecurityScheme, SecuritySchemeData},
+    },
+    request::{OpenApiFromRequest, RequestHeaderInput},
+};
 use {
     async_oidc_jwt_validator::{OidcConfig, OidcValidator},
     jsonwebtoken::errors::Error as JwtError,
@@ -102,5 +112,47 @@ where
             Ok(claims) => Outcome::Success(Self { claims }),
             Err(err) => Outcome::Error((Status::Unauthorized, AuthError::ValidationFailed(err))),
         }
+    }
+}
+
+#[cfg(feature = "openapi")]
+impl<C> OpenApiFromRequest<'_> for Authenticated<C>
+where
+    C: for<'de> Deserialize<'de>,
+{
+    #[inline]
+    fn from_request_input(
+        _: &mut OpenApiGenerator,
+        _: String,
+        _: bool,
+    ) -> Result<RequestHeaderInput, OpenApiError> {
+        let security_scheme = SecurityScheme {
+            description: Some("JWT Bearer token authentication via OIDC".into()),
+            data: SecuritySchemeData::Http {
+                scheme: "bearer".into(),
+                bearer_format: Some("JWT".into()),
+            },
+            extensions: Object::default(),
+        };
+
+        Ok(RequestHeaderInput::Security(
+            "BearerAuth".into(),
+            security_scheme,
+            map!("BearerAuth".into() => Vec::new()),
+        ))
+    }
+
+    #[inline]
+    fn get_responses(_: &mut OpenApiGenerator) -> Result<Responses, OpenApiError> {
+        let object = |desc| {
+            RefOr::Object(Response { description: String::from(desc), ..Default::default() })
+        };
+
+        let responses = map!(
+            "401".into() => object("Authentication failed: missing, malformed, or invalid token."),
+            "500".into() => object("Internal server error."),
+        );
+
+        Ok(Responses { responses, ..Default::default() })
     }
 }

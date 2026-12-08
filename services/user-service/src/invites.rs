@@ -1,7 +1,7 @@
 //! Invite operations.
 
 use {
-    crate::{Claims, PUBLIC_BASE_URL, error::Error, groups::get_role, users::ensure_user},
+    crate::{PUBLIC_BASE_URL, claims::Claims, error::Error, groups::get_role, users::ensure_user},
     auth::Authenticated,
     rocket::{
         State, get,
@@ -9,6 +9,7 @@ use {
         post,
         serde::{Serialize, json::Json, uuid::Uuid},
     },
+    rocket_okapi::{JsonSchema, openapi},
     sqlx::{PgPool, query_file, query_file_as, query_file_scalar},
 };
 
@@ -19,6 +20,7 @@ use {
 /// - [`NotFound`](Error::NotFound) if the group doesn't exist or the user isn't a member.
 /// - [`Forbidden`](Error::Forbidden) if the user's role cannot invite.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[post("/api/group/<group_id>/invite")]
 pub(crate) async fn create_invite(
     group_id: Uuid,
@@ -39,7 +41,7 @@ pub(crate) async fn create_invite(
 }
 
 /// Response type of [`describe_invite`].
-#[derive(Serialize)]
+#[derive(Serialize, JsonSchema)]
 pub(crate) enum InviteResponse {
     /// A preview of the group.
     Description {
@@ -64,6 +66,7 @@ pub(crate) enum InviteResponse {
 ///
 /// - [`NotFound`](Error::NotFound) if the invite doesn't exist.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[get("/api/invite/<invite_id>")]
 pub(crate) async fn describe_invite(
     invite_id: Uuid,
@@ -123,6 +126,7 @@ pub(crate) async fn describe_invite(
 /// # Errors
 ///
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[post("/api/invite/<invite_id>")]
 pub(crate) async fn use_invite(
     invite_id: Uuid,

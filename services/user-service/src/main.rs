@@ -8,6 +8,7 @@
     )
 )]
 
+mod claims;
 mod error;
 mod groups;
 mod health;
@@ -18,18 +19,16 @@ mod users;
 
 use {
     crate::{
-        groups::{
-            create_group, delete_group, get_group, get_group_image, get_members, get_user_groups,
-            remove_member, set_group_image, update_group, update_member,
-        },
+        groups::*,
         health::{live, ready},
-        invites::{create_invite, describe_invite, use_invite},
-        users::{get_user, get_user_pfp, set_user_pfp},
+        invites::*,
+        users::*,
     },
     auth::validator,
-    rocket::{
-        build, launch, routes,
-        serde::{Deserialize, de::IgnoredAny, uuid::Uuid},
+    rocket::{build, launch, routes},
+    rocket_okapi::{
+        openapi_get_routes,
+        swagger_ui::{SwaggerUIConfig, make_swagger_ui},
     },
     sqlx::{postgres::PgPoolOptions, sqlx_macros::migrate},
     std::env::var as env_var,
@@ -38,24 +37,6 @@ use {
 
 /// The base URL of the application.
 const PUBLIC_BASE_URL: &str = "https://group-1-m7011e-ltu.se/";
-
-/// User claims from Keycloak.
-#[derive(Debug, Deserialize)]
-#[expect(dead_code, reason = "Must exist for deserialization.")]
-struct Claims {
-    /// Subject—user identity.
-    pub sub: Uuid,
-    /// Expiration time.
-    pub exp: IgnoredAny,
-    /// Issued at.
-    pub iat: IgnoredAny,
-    /// Audience.
-    pub aud: IgnoredAny,
-    /// Issuer.
-    pub iss: IgnoredAny,
-    /// User's preferred username, used to instantiate their account if not present in the database.
-    pub preferred_username: String,
-}
 
 /// Entrypoint.
 ///
@@ -91,27 +72,36 @@ async fn rocket() -> _ {
         },
     );
 
-    build().manage(pool).manage(validator).mount(
-        "/",
-        routes![
-            live,
-            ready,
-            get_user,
-            get_user_pfp,
-            set_user_pfp,
-            get_group,
-            get_group_image,
-            get_members,
-            get_user_groups,
-            create_group,
-            update_group,
-            set_group_image,
-            delete_group,
-            update_member,
-            remove_member,
-            create_invite,
-            describe_invite,
-            use_invite
-        ],
-    )
+    build()
+        .manage(pool)
+        .manage(validator)
+        .mount("/", routes![live, ready])
+        .mount(
+            "/",
+            openapi_get_routes![
+                get_user,
+                get_user_pfp,
+                set_user_pfp,
+                get_group,
+                get_group_image,
+                get_members,
+                get_user_groups,
+                create_group,
+                update_group,
+                set_group_image,
+                delete_group,
+                update_member,
+                remove_member,
+                create_invite,
+                describe_invite,
+                use_invite
+            ],
+        )
+        .mount(
+            "/swagger-ui/",
+            make_swagger_ui(&SwaggerUIConfig {
+                url: "../openapi.json".into(),
+                ..Default::default()
+            }),
+        )
 }

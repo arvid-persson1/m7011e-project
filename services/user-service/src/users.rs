@@ -2,7 +2,8 @@
 
 use {
     crate::{
-        Claims, PUBLIC_BASE_URL,
+        PUBLIC_BASE_URL,
+        claims::Claims,
         error::Error,
         image::{ImageResponse, ensure_pfp_size, extension},
     },
@@ -13,6 +14,7 @@ use {
         put,
         serde::{Serialize, json::Json, uuid::Uuid},
     },
+    rocket_okapi::{JsonSchema, openapi},
     sqlx::{PgPool, query_file, query_file_as, query_file_scalar},
 };
 
@@ -62,7 +64,7 @@ fn ensure_self(user: Uuid, target: Uuid) -> Result<(), Error> {
 }
 
 /// Response type of [`get_user`].
-#[derive(Serialize)]
+#[derive(Serialize, JsonSchema)]
 pub(crate) struct UserResponse {
     /// The username.
     username: String,
@@ -76,6 +78,7 @@ pub(crate) struct UserResponse {
 ///
 /// - [`Forbidden`](Error::Forbidden) if the user cannot see `user_id`.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[get("/api/user/<user_id>")]
 pub(crate) async fn get_user(
     user_id: Uuid,
@@ -109,6 +112,7 @@ pub(crate) async fn get_user(
 /// - [`Forbidden`](Error::Forbidden) if the user cannot see `user_id`.
 /// - [`NotFound`](Error::NotFound) if the user has no profile picture.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[get("/api/user/<user_id>/pfp")]
 pub(crate) async fn get_user_pfp(
     user_id: Uuid,
@@ -145,6 +149,7 @@ pub(crate) async fn get_user_pfp(
 /// - [`Forbidden`](Error::Forbidden) if `user_id` is not the user.
 /// - [`BadRequest`](Error::BadRequest) if the image or content type is rejected.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[put("/api/user/<user_id>/pfp", data = "<body>")]
 pub(crate) async fn set_user_pfp(
     user_id: Uuid,

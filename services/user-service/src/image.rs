@@ -11,6 +11,15 @@ use {
         Responder,
         http::{ContentType, Header},
     },
+    rocket_okapi::{
+        r#gen::OpenApiGenerator,
+        okapi::{
+            map,
+            openapi3::{MediaType, RefOr, Response, Responses, SchemaObject},
+            schemars::schema::{InstanceType, Metadata, SingleOrVec},
+        },
+        response::OpenApiResponderInner,
+    },
 };
 
 /// Maximum size in bytes for a user's profile picture.
@@ -48,6 +57,37 @@ impl ImageResponse {
                 cache: Header::new("Cache-Control", "private, max-age=60"),
             })
             .ok_or_else(Error::unsupported_media_type)
+    }
+}
+
+impl OpenApiResponderInner for ImageResponse {
+    fn responses(_: &mut OpenApiGenerator) -> rocket_okapi::Result<Responses> {
+        let schema = SchemaObject {
+            instance_type: Some(SingleOrVec::Single(Box::new(InstanceType::String))),
+            format: Some("binary".into()),
+            metadata: Some(Box::new(Metadata {
+                description: Some("Raw image bytes".into()),
+                ..Metadata::default()
+            })),
+            ..Default::default()
+        };
+
+        let media_type = MediaType { schema: Some(schema), ..Default::default() };
+        let content = map!(
+            "image/png".into() => media_type.clone(),
+            "image/jpeg".into() => media_type.clone(),
+            "image/webp".into() => media_type,
+        );
+
+        let responses = map!(
+            "200".into() => RefOr::Object(Response {
+                description: "Image data in PNG, JPEG, or WebP format".into(),
+                content,
+                ..Default::default()
+            }),
+        );
+
+        Ok(Responses { responses, ..Default::default() })
     }
 }
 

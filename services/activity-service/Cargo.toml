@@ -7,8 +7,8 @@ repository.workspace = true
 
 [dependencies]
 rocket.workspace = true
-serde = { version = "1.0.229", default-features = false, features = ["std"] }
-sqlx.workspace = true
+serde.workspace = true
+sqlx = { workspace = true, features = ["derive", "macros", "migrate", "postgres", "uuid"] }
 
 [lints]
 workspace = true
