@@ -2,7 +2,7 @@
 
 use {
     crate::{
-        Claims,
+        claims::Claims,
         error::Error,
         tasks::{get_task_group, parse_emoji},
         users::UserService,
@@ -14,6 +14,7 @@ use {
         post,
         serde::{Serialize, json::Json, uuid::Uuid},
     },
+    rocket_okapi::{JsonSchema, openapi},
     sqlx::{PgPool, query_file, query_file_as, query_file_scalar},
     std::{
         collections::BTreeMap,
@@ -57,7 +58,7 @@ fn resolve_window(start: Option<i64>, end: Option<i64>) -> Result<(i64, i64), Er
 }
 
 /// Response type of [`latest`].
-#[derive(Serialize)]
+#[derive(Serialize, JsonSchema)]
 pub(crate) struct LatestActivityResponse {
     /// The user ID.
     user: Uuid,
@@ -80,6 +81,7 @@ pub(crate) struct LatestActivityResponse {
 /// # Errors
 ///
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[get("/api/latest")]
 pub(crate) async fn latest(
     _user: Authenticated<Claims>,
@@ -125,7 +127,7 @@ pub(crate) async fn latest(
 }
 
 /// Activity item returned by timeline endpoints.
-#[derive(Serialize)]
+#[derive(Serialize, JsonSchema)]
 pub(crate) struct TimelineActivityResponse {
     /// The task name.
     task_name: String,
@@ -148,6 +150,7 @@ pub(crate) struct TimelineActivityResponse {
 /// - [`BadRequest`](Error::BadRequest) if `start > end`.
 /// - [`Forbidden`](Error::Forbidden) if the user isn't a member of the group.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[get("/api/timeline/<group_id>?<start>&<end>")]
 pub(crate) async fn group_timeline(
     group_id: Uuid,
@@ -206,6 +209,7 @@ pub(crate) async fn group_timeline(
 /// - [`BadRequest`](Error::BadRequest) if `start > end`.
 /// - [`Forbidden`](Error::Forbidden) if the caller cannot see `user`.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[get("/api/timeline?<user>&<start>&<end>")]
 pub(crate) async fn user_timeline(
     user: Option<Uuid>,
@@ -225,11 +229,12 @@ pub(crate) async fn user_timeline(
 
     let (start, end) = resolve_window(start, end)?;
 
-    let target = user.unwrap_or(caller.claims.sub);
-    let visible_groups = if target == caller.claims.sub {
+    let caller = caller.claims.user_id();
+    let target = user.unwrap_or(caller);
+    let visible_groups = if target == caller {
         None
     } else {
-        users.ensure_can_see(caller.claims.sub, target).await?;
+        users.ensure_can_see(caller, target).await?;
         Some(users.groups().await?)
     };
 
@@ -266,6 +271,7 @@ pub(crate) async fn user_timeline(
 /// - [`NotFound`](Error::NotFound) if the task doesn't exist.
 /// - [`Forbidden`](Error::Forbidden) if the user isn't a member of the task's group.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[post("/api/start/<task_id>")]
 pub(crate) async fn start_activity(
     task_id: Uuid,
@@ -279,12 +285,16 @@ pub(crate) async fn start_activity(
     let now = now()?;
     let mut tx = pool.begin().await?;
 
-    let _stopped = query_file!("queries/activities/stop_all.sql", user.claims.sub, now)
-        .execute(&mut *tx)
-        .await?;
+    let _stopped = query_file!(
+        "queries/activities/stop_all.sql",
+        user.claims.user_id(),
+        now
+    )
+    .execute(&mut *tx)
+    .await?;
     let _started = query_file!(
         "queries/activities/start.sql",
-        user.claims.sub,
+        user.claims.user_id(),
         task_id,
         now
     )
@@ -303,6 +313,7 @@ pub(crate) async fn start_activity(
 ///
 /// - [`BadRequest`](Error::BadRequest) if `since` is in the future or before the current activity started.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[post("/api/stop?<since>")]
 pub(crate) async fn stop_activity(
     since: Option<i64>,
@@ -325,7 +336,7 @@ pub(crate) async fn stop_activity(
     let active = query_file_as!(
         ActiveRow,
         "queries/activities/get_active.sql",
-        user.claims.sub
+        user.claims.user_id()
     )
     .fetch_optional(&mut *tx)
     .await?;
@@ -349,6 +360,7 @@ pub(crate) async fn stop_activity(
 ///
 /// - [`Forbidden`](Error::Forbidden) if the user isn't a member of the group.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[get("/api/active/<group_id>")]
 pub(crate) async fn group_active(
     group_id: Uuid,

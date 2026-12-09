@@ -3,6 +3,9 @@
 use rocket::serde::{Deserialize, de::IgnoredAny, uuid::Uuid};
 
 /// User claims from Keycloak.
+///
+/// The ignored claims are still required, so tokens lacking them are rejected: the validator checks `iss` and `aud`
+/// only when present.
 #[derive(Debug, Deserialize)]
 pub(crate) struct Claims {
     /// Subject—user identity.
@@ -10,7 +13,6 @@ pub(crate) struct Claims {
     /// Expiration time.
     #[serde(rename = "exp")]
     _exp: IgnoredAny,
-    // TODO: Is this needed?
     /// Issued at.
     #[serde(rename = "iat")]
     _iat: IgnoredAny,

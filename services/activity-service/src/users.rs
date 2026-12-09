@@ -12,6 +12,10 @@ use {
         request::{FromRequest, Outcome},
         serde::{Deserialize, json::from_slice, uuid::Uuid},
     },
+    rocket_okapi::{
+        r#gen::OpenApiGenerator,
+        request::{OpenApiFromRequest, RequestHeaderInput},
+    },
 };
 
 /// Shared HTTP client for the user service, managed by Rocket.
@@ -54,6 +58,18 @@ impl<'r> FromRequest<'r> for UserService<'r> {
         };
 
         Outcome::Success(Self { client: client.inner(), authorization })
+    }
+}
+
+impl<'r> OpenApiFromRequest<'r> for UserService<'r> {
+    /// Adds nothing to the spec: the forwarded `authorization` header is already documented by
+    /// [`Authenticated`](auth::Authenticated), which every route using this guard also requires.
+    fn from_request_input(
+        _: &mut OpenApiGenerator,
+        _: String,
+        _: bool,
+    ) -> rocket_okapi::Result<RequestHeaderInput> {
+        Ok(RequestHeaderInput::None)
     }
 }
 

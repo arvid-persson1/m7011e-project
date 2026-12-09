@@ -28,6 +28,7 @@ use {
     rocket::{build, launch, routes},
     rocket_okapi::{
         openapi_get_routes,
+        settings::{OpenApiSettings, UrlObject},
         swagger_ui::{SwaggerUIConfig, make_swagger_ui},
     },
     sqlx::{postgres::PgPoolOptions, sqlx_macros::migrate},
@@ -39,6 +40,9 @@ use {
 ///
 /// Empty, so URLs are relative (`/api/...`): the API is served on the same origin as the frontend.
 const PUBLIC_BASE_URL: &str = "";
+
+/// Base path of the API documentation: Swagger UI, with the spec at `openapi.json` under it.
+const DOCS_PATH: &str = "/docs/user-service";
 
 /// Entrypoint.
 ///
@@ -72,6 +76,10 @@ async fn rocket() -> _ {
         },
     );
 
+    let spec_url = format!("{DOCS_PATH}/openapi.json");
+    let openapi_settings =
+        OpenApiSettings { json_path: spec_url.clone(), ..OpenApiSettings::default() };
+
     build()
         .manage(pool)
         .manage(validator)
@@ -79,6 +87,7 @@ async fn rocket() -> _ {
         .mount(
             "/",
             openapi_get_routes![
+                openapi_settings:
                 get_user,
                 get_user_pfp,
                 set_user_pfp,
@@ -98,9 +107,13 @@ async fn rocket() -> _ {
             ],
         )
         .mount(
-            "/swagger-ui/",
+            DOCS_PATH,
             make_swagger_ui(&SwaggerUIConfig {
-                url: "../openapi.json".into(),
+                // Also list the other service's spec, so both APIs can be browsed from either page.
+                urls: vec![
+                    UrlObject::new("user-service", &spec_url),
+                    UrlObject::new("activity-service", "/docs/activity-service/openapi.json"),
+                ],
                 ..Default::default()
             }),
         )

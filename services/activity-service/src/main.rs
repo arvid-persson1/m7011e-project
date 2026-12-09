@@ -9,6 +9,7 @@
 )]
 
 mod activities;
+mod claims;
 mod error;
 mod health;
 mod tasks;
@@ -16,38 +17,25 @@ mod users;
 
 use {
     crate::{
-        activities::{
-            group_active, group_timeline, latest, start_activity, stop_activity, user_timeline,
-        },
+        activities::*,
         health::{live, ready},
-        tasks::{create_task, delete_task, list_tasks},
+        tasks::*,
         users::UserServiceClient,
     },
     auth::validator,
-    rocket::{
-        build, launch, routes,
-        serde::{Deserialize, de::IgnoredAny, uuid::Uuid},
+    rocket::{build, launch, routes},
+    rocket_okapi::{
+        openapi_get_routes,
+        settings::{OpenApiSettings, UrlObject},
+        swagger_ui::{SwaggerUIConfig, make_swagger_ui},
     },
     sqlx::{postgres::PgPoolOptions, sqlx_macros::migrate},
     std::env::var as env_var,
     tokio::join,
 };
 
-/// User claims from Keycloak.
-#[derive(Debug, Deserialize)]
-#[expect(dead_code, reason = "Must exist for deserialization.")]
-struct Claims {
-    /// Subject—user identity.
-    pub sub: Uuid,
-    /// Expiration time.
-    pub exp: IgnoredAny,
-    /// Issued at.
-    pub iat: IgnoredAny,
-    /// Audience.
-    pub aud: IgnoredAny,
-    /// Issuer.
-    pub iss: IgnoredAny,
-}
+/// Base path of the API documentation: Swagger UI, with the spec at `openapi.json` under it.
+const DOCS_PATH: &str = "/docs/activity-service";
 
 /// Entrypoint.
 ///
@@ -82,15 +70,19 @@ async fn rocket() -> _ {
         },
     );
 
+    let spec_url = format!("{DOCS_PATH}/openapi.json");
+    let openapi_settings =
+        OpenApiSettings { json_path: spec_url.clone(), ..OpenApiSettings::default() };
+
     build()
         .manage(pool)
         .manage(validator)
         .manage(UserServiceClient::new(user_service_url))
+        .mount("/", routes![live, ready])
         .mount(
             "/",
-            routes![
-                live,
-                ready,
+            openapi_get_routes![
+                openapi_settings:
                 list_tasks,
                 create_task,
                 delete_task,
@@ -101,5 +93,16 @@ async fn rocket() -> _ {
                 stop_activity,
                 group_active,
             ],
+        )
+        .mount(
+            DOCS_PATH,
+            make_swagger_ui(&SwaggerUIConfig {
+                // Also list the other service's spec, so both APIs can be browsed from either page.
+                urls: vec![
+                    UrlObject::new("activity-service", &spec_url),
+                    UrlObject::new("user-service", "/docs/user-service/openapi.json"),
+                ],
+                ..Default::default()
+            }),
         )
 }

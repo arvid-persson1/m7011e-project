@@ -9,6 +9,8 @@ dependencies = [
  "auth",
  "reqwest",
  "rocket",
+ "rocket_okapi",
+ "schemars",
  "serde",
  "sqlx",
  "tokio",

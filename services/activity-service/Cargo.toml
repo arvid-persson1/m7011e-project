@@ -8,10 +8,12 @@ repository.workspace = true
 [dependencies]
 rocket = { workspace = true, features = ["json", "uuid"] }
 sqlx = { workspace = true, features = ["derive", "macros", "migrate", "postgres", "uuid"] }
-auth = { workspace = true }
+auth = { workspace = true, features = ["openapi"] }
 tokio = { workspace = true, features = ["macros"] }
 serde = { workspace = true, features = ["derive"] }
 reqwest = { version = "0.12.28", default-features = false }
+rocket_okapi = { workspace = true, features = ["uuid"] }
+schemars = { workspace = true, features = ["uuid1"] }
 
 [lints]
 workspace = true

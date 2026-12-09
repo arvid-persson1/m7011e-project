@@ -23,8 +23,7 @@ ingress:
     - { path: /api/group, service: user-service }
     - { path: /api/groups, service: user-service }
     - { path: /api/invite, service: user-service }
-    - { path: /swagger-ui, service: user-service }
-    - { path: /openapi.json, pathType: Exact, service: user-service }
+    - { path: /docs/user-service, service: user-service }
     # activity-service
     - { path: /api/task, service: activity-service }
     - { path: /api/tasks, service: activity-service }
@@ -33,6 +32,7 @@ ingress:
     - { path: /api/start, service: activity-service }
     - { path: /api/stop, service: activity-service }
     - { path: /api/active, service: activity-service }
+    - { path: /docs/activity-service, service: activity-service }
 
 resources:
   requests:

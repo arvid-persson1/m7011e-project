@@ -1,7 +1,7 @@
 //! Operations on tasks.
 
 use {
-    crate::{Claims, error::Error, users::UserService},
+    crate::{claims::Claims, error::Error, users::UserService},
     auth::Authenticated,
     rocket::{
         State, delete, get,
@@ -9,6 +9,7 @@ use {
         post,
         serde::{Deserialize, Serialize, json::Json, uuid::Uuid},
     },
+    rocket_okapi::{JsonSchema, openapi},
     sqlx::{PgPool, query_file, query_file_as, query_file_scalar},
 };
 
@@ -45,7 +46,7 @@ pub(crate) async fn get_task_group(pool: &PgPool, task_id: Uuid) -> Result<Uuid,
 }
 
 /// Response type of task endpoints.
-#[derive(Serialize)]
+#[derive(Serialize, JsonSchema)]
 pub(crate) struct TaskResponse {
     /// The task ID.
     id: Uuid,
@@ -65,6 +66,7 @@ pub(crate) struct TaskResponse {
 ///
 /// - [`Forbidden`](Error::Forbidden) if the user isn't a member of every group.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[get("/api/tasks?<groups>")]
 pub(crate) async fn list_tasks(
     groups: Vec<Uuid>,
@@ -105,7 +107,7 @@ pub(crate) async fn list_tasks(
 }
 
 /// Request body for [`create_task`].
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 pub(crate) struct TaskCreate {
     /// The task name.
     name: String,
@@ -125,6 +127,7 @@ pub(crate) struct TaskCreate {
 ///   `color` is not 6 hex digits.
 /// - [`Forbidden`](Error::Forbidden) if the user isn't a member of the group.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[post("/api/task", data = "<body>")]
 pub(crate) async fn create_task(
     body: Json<TaskCreate>,
@@ -172,6 +175,7 @@ pub(crate) async fn create_task(
 /// - [`NotFound`](Error::NotFound) if the task doesn't exist.
 /// - [`Forbidden`](Error::Forbidden) if the user isn't a member of the task's group.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
 #[delete("/api/task/<task_id>")]
 pub(crate) async fn delete_task(
     task_id: Uuid,

@@ -6,6 +6,15 @@ use {
         response::status::{BadRequest, Forbidden, NotFound},
         serde::json::Json,
     },
+    rocket_okapi::{
+        OpenApiError,
+        r#gen::OpenApiGenerator,
+        okapi::{
+            map,
+            openapi3::{MediaType, RefOr, Response, Responses},
+        },
+        response::OpenApiResponderInner,
+    },
     sqlx::Error as SqlxError,
 };
 
@@ -54,5 +63,36 @@ impl From<SqlxError> for Error {
                 Self::internal()
             },
         }
+    }
+}
+
+impl OpenApiResponderInner for Error {
+    #[expect(
+        clippy::renamed_function_params,
+        reason = "`gen` is a reserved keyword, and using a raw identifier specifier is clumsy."
+    )]
+    #[inline]
+    fn responses(generator: &mut OpenApiGenerator) -> Result<Responses, OpenApiError> {
+        let object = |desc| {
+            RefOr::Object(Response { description: String::from(desc), ..Default::default() })
+        };
+
+        let responses = map!(
+            "400".into() => RefOr::Object(Response {
+                description: "Malformed request.".into(),
+                content: map!(
+                    "application/json".into() => MediaType {
+                        schema: Some(generator.json_schema::<String>()),
+                        ..Default::default()
+                    }
+                ),
+                ..Default::default()
+            }),
+            "403".into() => object("Operation forbidden."),
+            "404".into() => object("Resource not found."),
+            "500".into() => object("Internal server error."),
+        );
+
+        Ok(Responses { responses, ..Default::default() })
     }
 }
