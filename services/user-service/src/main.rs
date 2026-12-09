@@ -35,8 +35,10 @@ use {
     tokio::join,
 };
 
-/// The base URL of the application.
-const PUBLIC_BASE_URL: &str = "https://group-1-m7011e-ltu.se/";
+/// Prefix for URLs returned to clients, without a trailing `/`.
+///
+/// Empty, so URLs are relative (`/api/...`): the API is served on the same origin as the frontend.
+const PUBLIC_BASE_URL: &str = "";
 
 /// Entrypoint.
 ///
@@ -46,15 +48,7 @@ const PUBLIC_BASE_URL: &str = "https://group-1-m7011e-ltu.se/";
 #[launch]
 async fn rocket() -> _ {
     let db_url = env_var("DATABASE_URL").expect("DATABASE_URL must be set");
-    let issuer_url = {
-        let mut url = env_var("KEYCLOAK_ISSUER_URL").expect("KEYCLOAK_ISSUER_URL must be set");
-        #[expect(clippy::unwrap_used, reason = "Just validated.")]
-        if url.ends_with('/') {
-            _ = url.pop().unwrap();
-        }
-        url
-    };
-
+    let issuer_url = env_var("KEYCLOAK_ISSUER_URL").expect("KEYCLOAK_ISSUER_URL must be set");
 
     let (pool, validator) = join!(
         async {

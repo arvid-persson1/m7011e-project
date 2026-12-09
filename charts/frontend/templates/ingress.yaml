@@ -18,6 +18,15 @@ spec:
     - host: {{ .Values.ingress.host | quote }}
       http:
         paths:
+          {{- range .Values.ingress.apiRoutes }}
+          - path: {{ .path }}
+            pathType: {{ .pathType | default "Prefix" }}
+            backend:
+              service:
+                name: {{ .service }}
+                port:
+                  number: {{ .port | default 80 }}
+          {{- end }}
           - path: /
             pathType: Prefix
             backend:

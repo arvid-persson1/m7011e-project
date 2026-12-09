@@ -17,12 +17,8 @@ database:
   existingSecret: activity-service-postgres-credentials
   secretKey: ACTIVITY_SERVICE_DATABASE_URL
 
-# TODO: Fill in once the realm and client exist in Keycloak; the service fails OIDC discovery at startup until then.
 keycloak:
-  # Realm issuer, e.g. https://keycloak.example.com/realms/my-realm (no trailing `/`).
-  issuerUrl: ""
-  # Audience the tokens are issued for.
-  clientId: ""
+  issuerUrl: https://auth.group-1-m7011e-ltu.se/realms/time-tracker
 
 userService:
   # In-cluster URL of the user service, used for group membership checks (no trailing `/`).

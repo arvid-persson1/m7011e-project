@@ -349,7 +349,7 @@ pub(crate) async fn stop_activity(
 ///
 /// - [`Forbidden`](Error::Forbidden) if the user isn't a member of the group.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
-#[get("/api/group/<group_id>/active")]
+#[get("/api/active/<group_id>")]
 pub(crate) async fn group_active(
     group_id: Uuid,
     _user: Authenticated<Claims>,

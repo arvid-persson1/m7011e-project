@@ -28,7 +28,9 @@ COPY --from=builder /usr/lib/x86_64-linux-gnu/libcrypto.so.3 /usr/lib/x86_64-lin
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt       /etc/ssl/certs/ca-certificates.crt
 EXPOSE 8000
 ENV ROCKET_ADDRESS=0.0.0.0 \
-    ROCKET_PORT=8000
+    ROCKET_PORT=8000 \
+    ROCKET_LOG_LEVEL=normal \
+    ROCKET_CLI_COLORS=false
 WORKDIR /app
 COPY --from=builder --chmod=500 --chown=65532:65532 /service /app/service
 ENTRYPOINT ["/app/service"]

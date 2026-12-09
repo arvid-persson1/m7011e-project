@@ -33,11 +33,15 @@ pub(crate) async fn create_invite(
         return Err(Error::forbidden());
     }
 
-    query_file_scalar!("queries/invites/create.sql", group_id, user.claims.user_id())
-        .fetch_one(&**pool)
-        .await
-        .map(Json)
-        .map_err(Into::into)
+    query_file_scalar!(
+        "queries/invites/create.sql",
+        group_id,
+        user.claims.user_id()
+    )
+    .fetch_one(&**pool)
+    .await
+    .map(Json)
+    .map_err(Into::into)
 }
 
 /// Response type of [`describe_invite`].
@@ -134,9 +138,13 @@ pub(crate) async fn use_invite(
     pool: &State<PgPool>,
 ) -> Result<Status, Error> {
     ensure_user(pool, &user.claims).await?;
-    query_file!("queries/invites/consume.sql", invite_id, user.claims.user_id())
-        .execute(&**pool)
-        .await
-        .map(|_| Status::NoContent)
-        .map_err(Into::into)
+    query_file!(
+        "queries/invites/consume.sql",
+        invite_id,
+        user.claims.user_id()
+    )
+    .execute(&**pool)
+    .await
+    .map(|_| Status::NoContent)
+    .map_err(Into::into)
 }

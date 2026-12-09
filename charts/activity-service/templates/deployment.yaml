@@ -40,8 +40,6 @@ spec:
                   key: {{ .Values.database.secretKey }}
             - name: KEYCLOAK_ISSUER_URL
               value: {{ .Values.keycloak.issuerUrl | quote }}
-            - name: KEYCLOAK_CLIENT_ID
-              value: {{ .Values.keycloak.clientId | quote }}
             - name: USER_SERVICE_URL
               value: {{ .Values.userService.url | quote }}
           livenessProbe:

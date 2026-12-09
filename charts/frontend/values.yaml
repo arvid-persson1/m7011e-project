@@ -15,6 +15,24 @@ ingress:
   host: group-1-m7011e-ltu.se
   tlsSecret: frontend-tls
   clusterIssuer: letsencrypt-prod
+  # Same-origin API routing by resource, ahead of the catch-all `/` to the frontend. Longer prefixes win.
+  # Unlisted paths (including `/internal`) fall through to the frontend; add new resources here.
+  apiRoutes:
+    # user-service
+    - { path: /api/user, service: user-service }
+    - { path: /api/group, service: user-service }
+    - { path: /api/groups, service: user-service }
+    - { path: /api/invite, service: user-service }
+    - { path: /swagger-ui, service: user-service }
+    - { path: /openapi.json, pathType: Exact, service: user-service }
+    # activity-service
+    - { path: /api/task, service: activity-service }
+    - { path: /api/tasks, service: activity-service }
+    - { path: /api/latest, service: activity-service }
+    - { path: /api/timeline, service: activity-service }
+    - { path: /api/start, service: activity-service }
+    - { path: /api/stop, service: activity-service }
+    - { path: /api/active, service: activity-service }
 
 resources:
   requests:

@@ -55,13 +55,18 @@ use {
 /// Construct a validator, fetching the initial key set.
 ///
 /// `issuer_url` is the Keycloak realm issuer, e.g. `https://keycloak.example.com/realms/my-realm`.
+/// Trailing `/` are removed, since the token's `iss` claim must match it exactly.
 /// `client_id` is the audience your tokens are issued for.
 ///
 /// # Errors
 ///
 /// Fails if OIDC discovery fails (network, malformed response, etc.).
 #[inline]
-pub async fn validator(issuer_url: String, client_id: String) -> Result<OidcValidator, JwtError> {
+pub async fn validator(
+    mut issuer_url: String,
+    client_id: String,
+) -> Result<OidcValidator, JwtError> {
+    issuer_url.truncate(issuer_url.trim_end_matches('/').len());
     OidcConfig::new_with_discovery(issuer_url, client_id)
         .await
         .map(OidcValidator::new)

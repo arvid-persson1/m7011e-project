@@ -24,7 +24,10 @@ pub(crate) struct UserServiceClient {
 
 impl UserServiceClient {
     /// Construct a client for the user service at `base_url`.
-    pub(crate) fn new(base_url: String) -> Self {
+    ///
+    /// Trailing `/` are removed, since request paths are appended with a leading `/`.
+    pub(crate) fn new(mut base_url: String) -> Self {
+        base_url.truncate(base_url.trim_end_matches('/').len());
         Self { base_url, http: Client::new() }
     }
 }
