@@ -5,8 +5,8 @@ fullnameOverride: ""
 
 image:
   repository: ghcr.io/arvid-persson1/user-service
-  tag: latest
-  pullPolicy: Always
+  tag: sha-8b6d0355e56ff11726799054ac7fbbc8ad95e3f0
+  pullPolicy: IfNotPresent
 
 service:
   type: ClusterIP
