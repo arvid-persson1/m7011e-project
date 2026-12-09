@@ -28,6 +28,7 @@ pub(crate) enum Error {
     /// Malformed request (HTTP 400).
     BadRequest(BadRequest<Json<String>>),
     /// Internal server error (HTTP 500).
+    #[response(status = 500)]
     Internal(()),
 }
 

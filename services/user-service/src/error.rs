@@ -28,10 +28,13 @@ pub(crate) enum Error {
     /// Malformed request (HTTP 400).
     BadRequest(BadRequest<Json<String>>),
     /// Body size above allowed limit (HTTP 413).
+    #[response(status = 413)]
     PayloadTooLarge(()),
     /// Unrecognized or unallowed media format (HTTP 415).
+    #[response(status = 415)]
     UnsupportedMediaType(()),
     /// Internal server error (HTTP 500).
+    #[response(status = 500)]
     Internal(()),
 }
 
