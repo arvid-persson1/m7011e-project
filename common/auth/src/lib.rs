@@ -1,18 +1,22 @@
-//! Minimal Rocket authentication library backed by OIDC discovery.
+//! Minimal Rocket authentication library for tokens from an OIDC provider such as Keycloak.
 //!
 //! Example usage:
 //! ```ignore
-//! use auth::{validator, AuthUser};
+//! use auth::{Authenticated, TokenClaims, validator};
 //!
-//! #[derive(serde::Deserialize)]
+//! #[derive(rocket::serde::Deserialize)]
 //! struct Claims {
 //!     sub: uuid::Uuid,
 //!     // ...
 //! }
 //!
+//! impl TokenClaims for Claims {
+//!     const CLIENTS: &'static [&'static str] = &["frontend"];
+//! }
+//!
 //! #[rocket::get("/profile")]
-//! fn profile(user: Authenticated<Claims>) -> rocket::serde::json::Json<Uuid> {
-//!     // If we reach here, the token was valid.
+//! fn profile(user: Authenticated<Claims>) -> rocket::serde::json::Json<uuid::Uuid> {
+//!     // If we reach here, the token was valid and issued to the frontend.
 //!     rocket::serde::json::Json(user.claims.sub)
 //! }
 //!
@@ -31,6 +35,14 @@
 //! }
 //! ```
 
+mod validator;
+
+use rocket::{
+    State, async_trait,
+    http::Status,
+    request::{FromRequest, Outcome, Request},
+    serde::{Deserialize, de::DeserializeOwned},
+};
 #[cfg(feature = "openapi")]
 use rocket_okapi::{
     OpenApiError,
@@ -41,35 +53,15 @@ use rocket_okapi::{
     },
     request::{OpenApiFromRequest, RequestHeaderInput},
 };
-use {
-    async_oidc_jwt_validator::{OidcConfig, OidcValidator},
-    jsonwebtoken::errors::Error as JwtError,
-    rocket::{
-        State, async_trait,
-        http::Status,
-        request::{FromRequest, Outcome, Request},
-        serde::Deserialize,
-    },
-};
+pub use validator::{SetupError, ValidationError, Validator, validator};
 
-/// Construct a validator, fetching the initial key set.
-///
-/// `issuer_url` is the Keycloak realm issuer, e.g. `https://keycloak.example.com/realms/my-realm`.
-/// Trailing `/` are removed, since the token's `iss` claim must match it exactly.
-/// `client_id` is the audience your tokens are issued for.
-///
-/// # Errors
-///
-/// Fails if OIDC discovery fails (network, malformed response, etc.).
-#[inline]
-pub async fn validator(
-    mut issuer_url: String,
-    client_id: String,
-) -> Result<OidcValidator, JwtError> {
-    issuer_url.truncate(issuer_url.trim_end_matches('/').len());
-    OidcConfig::new_with_discovery(issuer_url, client_id)
-        .await
-        .map(OidcValidator::new)
+/// Claims a route expects from a token, and which clients' tokens may carry them.
+pub trait TokenClaims: DeserializeOwned {
+    /// Client IDs whose tokens are accepted, checked against the token's `azp` (authorized party).
+    ///
+    /// For example `["frontend"]` for routes called by logged-in users, or a service's client ID for routes only it
+    /// may call. Tokens from other clients are rejected even if issued for this service.
+    const CLIENTS: &'static [&'static str];
 }
 
 /// Rocket request guard. `C` is the claims type expected from a token.
@@ -82,49 +74,64 @@ pub struct Authenticated<C> {
 /// Errors that can occur while extracting/validating a token.
 #[derive(Debug)]
 pub enum AuthError {
-    /// No validator is being managed by Rocket.
+    /// No [`Validator`] is being managed by Rocket.
     ValidatorMissing,
     /// `authorization` header is missing from request.
     MissingHeader,
     /// `authorization` header is not in the expected format.
     InvalidHeaderFormat,
-    /// Validation failed because of an issue with the JWT.
-    ValidationFailed(JwtError),
+    /// Validation failed: the token is invalid, not an access token, or its key cannot be found.
+    ValidationFailed(ValidationError),
+    /// The token was issued to a client not accepted by the route (`azp`).
+    WrongClient(String),
+}
+
+/// The token claims checked by [`Authenticated`] itself, alongside the route's claims.
+#[derive(Deserialize)]
+#[serde(crate = "rocket::serde")]
+struct Envelope<C> {
+    /// Authorized party: the client the token was issued to.
+    azp: String,
+    /// The route's claims.
+    #[serde(flatten)]
+    claims: C,
 }
 
 #[async_trait]
-impl<'r, C> FromRequest<'r> for Authenticated<C>
-where
-    C: for<'de> Deserialize<'de>,
-{
+impl<'r, C: TokenClaims> FromRequest<'r> for Authenticated<C> {
     type Error = AuthError;
 
     #[inline]
     async fn from_request(request: &'r Request<'_>) -> Outcome<Self, Self::Error> {
-        let Outcome::Success(validator) = request.guard::<&State<OidcValidator>>().await else {
+        let fail = |err| Outcome::Error((Status::Unauthorized, err));
+
+        let Outcome::Success(validator) = request.guard::<&State<Validator>>().await else {
             return Outcome::Error((Status::InternalServerError, AuthError::ValidatorMissing));
         };
 
         let Some(header) = request.headers().get_one("authorization") else {
-            return Outcome::Error((Status::Unauthorized, AuthError::MissingHeader));
+            return fail(AuthError::MissingHeader);
         };
 
         let Some(token) = header.strip_prefix("Bearer ") else {
-            return Outcome::Error((Status::Unauthorized, AuthError::InvalidHeaderFormat));
+            return fail(AuthError::InvalidHeaderFormat);
         };
 
-        match validator.validate(token).await {
-            Ok(claims) => Outcome::Success(Self { claims }),
-            Err(err) => Outcome::Error((Status::Unauthorized, AuthError::ValidationFailed(err))),
+        let envelope: Envelope<C> = match validator.validate(token).await {
+            Ok(envelope) => envelope,
+            Err(err) => return fail(AuthError::ValidationFailed(err)),
+        };
+
+        if !C::CLIENTS.contains(&envelope.azp.as_str()) {
+            return fail(AuthError::WrongClient(envelope.azp));
         }
+
+        Outcome::Success(Self { claims: envelope.claims })
     }
 }
 
 #[cfg(feature = "openapi")]
-impl<C> OpenApiFromRequest<'_> for Authenticated<C>
-where
-    C: for<'de> Deserialize<'de>,
-{
+impl<C: TokenClaims> OpenApiFromRequest<'_> for Authenticated<C> {
     #[inline]
     fn from_request_input(
         _: &mut OpenApiGenerator,

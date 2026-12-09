@@ -1,29 +1,24 @@
 //! The central [`Claims`] type and its methods.
 
-use rocket::serde::{Deserialize, de::IgnoredAny, uuid::Uuid};
+use {
+    auth::TokenClaims,
+    rocket::serde::{Deserialize, uuid::Uuid},
+};
 
-/// User claims from Keycloak.
+/// Claims of a logged-in user's token.
 ///
-/// The ignored claims are still required, so tokens lacking them are rejected: the validator checks `iss` and `aud`
-/// only when present.
+/// The standard claims (`exp`, `iss`, `aud`, `sub`) are required and checked by the [validator](auth::Validator).
 #[derive(Debug, Deserialize)]
 pub(crate) struct Claims {
     /// Subject—user identity.
     sub: Uuid,
-    /// Expiration time.
-    #[serde(rename = "exp")]
-    _exp: IgnoredAny,
-    /// Issued at.
-    #[serde(rename = "iat")]
-    _iat: IgnoredAny,
-    /// Audience.
-    #[serde(rename = "aud")]
-    _aud: IgnoredAny,
-    /// Issuer.
-    #[serde(rename = "iss")]
-    _iss: IgnoredAny,
     /// User's preferred username, used to instantiate their account if not present in the database.
     preferred_username: String,
+}
+
+impl TokenClaims for Claims {
+    /// Only tokens the frontend obtained for a logged-in user.
+    const CLIENTS: &'static [&'static str] = &["frontend"];
 }
 
 impl Claims {

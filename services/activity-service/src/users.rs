@@ -16,6 +16,7 @@ use {
         r#gen::OpenApiGenerator,
         request::{OpenApiFromRequest, RequestHeaderInput},
     },
+    std::time::Duration,
 };
 
 /// Shared HTTP client for the user service, managed by Rocket.
@@ -29,10 +30,20 @@ pub(crate) struct UserServiceClient {
 impl UserServiceClient {
     /// Construct a client for the user service at `base_url`.
     ///
-    /// Trailing `/` are removed, since request paths are appended with a leading `/`.
+    /// Trailing `/` are removed, since request paths are appended with a leading `/`. Requests time out, so a hanging
+    /// user service fails requests with 500 instead of hanging them too.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the HTTP client cannot be initialized, which only happens if the TLS backend fails.
     pub(crate) fn new(mut base_url: String) -> Self {
         base_url.truncate(base_url.trim_end_matches('/').len());
-        Self { base_url, http: Client::new() }
+        let http = Client::builder()
+            .connect_timeout(Duration::from_secs(2))
+            .timeout(Duration::from_secs(5))
+            .build()
+            .expect("failed to initialize HTTP client");
+        Self { base_url, http }
     }
 }
 
