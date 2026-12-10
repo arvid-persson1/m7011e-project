@@ -16,6 +16,8 @@ spec:
       labels:
         app.kubernetes.io/name: {{ .Chart.Name }}
         app.kubernetes.io/instance: {{ .Release.Name }}
+      annotations:
+        linkerd.io/inject: enabled
     spec:
       initContainers:
         - name: init-permissions
@@ -37,6 +39,7 @@ spec:
         - name: postgres
           image: {{ .Values.dbImage }}
           imagePullPolicy: IfNotPresent
+          args: ["-c", "config_file=/etc/postgresql/postgresql.conf"]
           ports:
             - containerPort: 5432
           securityContext:
@@ -72,6 +75,12 @@ spec:
               mountPath: /var/run/postgresql
             - name: tmp
               mountPath: /tmp
+            - name: config
+              mountPath: /etc/postgresql/postgresql.conf
+              subPath: postgresql.conf
+            - name: tls-certs
+              mountPath: /etc/postgresql/tls
+              readOnly: true
           resources:
             requests:
               cpu: {{ .Values.dbResourceRequestCpu | quote }}
@@ -84,3 +93,9 @@ spec:
           emptyDir: { }
         - name: tmp
           emptyDir: { }
+        - name: config
+          configMap:
+            name: {{ .Release.Name }}-config
+        - name: tls-certs
+          secret:
+            secretName: {{ .Release.Name }}-tls-secret

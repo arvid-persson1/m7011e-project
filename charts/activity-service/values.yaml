@@ -47,4 +47,5 @@ containerSecurityContext:
       - ALL
 
 podAnnotations:
+  linkerd.io/inject: enabled
 podLabels:

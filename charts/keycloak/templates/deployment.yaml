@@ -13,6 +13,8 @@ spec:
     metadata:
       labels:
         app: keycloak
+      annotations:
+        linkerd.io/inject: enabled
     spec:
       containers:
         - name: keycloak
@@ -27,7 +29,7 @@ spec:
             - name: KC_DB
               value: {{ .Values.database.vendor | quote }}
             - name: KC_DB_URL
-              value: "jdbc:postgresql://{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.name }}"
+              value: "jdbc:postgresql://{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.name }}?sslmode=verify-full&sslrootcert=/etc/ssl/certs/postgres-ca.crt"
             - name: KC_DB_USERNAME
               value: {{ .Values.database.username | quote }}
             - name: KC_DB_PASSWORD
@@ -58,6 +60,11 @@ spec:
             - name: management
               containerPort: 9000
               protocol: TCP
+          volumeMounts:
+            - name: postgres-ca
+              mountPath: /etc/ssl/certs/postgres-ca.crt
+              subPath: ca.crt
+              readOnly: true
           startupProbe:
             httpGet:
               path: /health/started
@@ -79,3 +86,10 @@ spec:
             timeoutSeconds: 5
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: postgres-ca
+          secret:
+            secretName: {{ .Release.Name }}-tls-secret
+            items:
+              - key: ca.crt
+                path: ca.crt

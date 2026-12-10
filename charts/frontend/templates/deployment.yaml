@@ -13,6 +13,8 @@ spec:
     metadata:
       labels:
         app: frontend
+      annotations:
+        linkerd.io/inject: enabled
     spec:
       automountServiceAccountToken: false
       containers:

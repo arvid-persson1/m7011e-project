@@ -40,6 +40,11 @@ spec:
                   key: {{ .Values.database.secretKey }}
             - name: KEYCLOAK_ISSUER_URL
               value: {{ .Values.keycloak.issuerUrl | quote }}
+          volumeMounts:
+            - name: postgres-ca
+              mountPath: /etc/ssl/certs/postgres-ca.crt
+              subPath: ca.crt
+              readOnly: true
           livenessProbe:
             httpGet:
               path: /livez
@@ -56,3 +61,10 @@ spec:
             {{- toYaml .Values.resources | nindent 12 }}
           securityContext:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+      volumes:
+        - name: postgres-ca
+          secret:
+            secretName: {{ .Release.Name }}-tls-secret
+            items:
+              - key: ca.crt
+                path: ca.crt

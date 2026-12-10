@@ -10,3 +10,7 @@ data:
   POSTGRES_DB: {{ .Values.dbName | quote }}
   PGDATA: "/var/lib/postgresql/19/docker"
   TZ: {{ .Values.timezone | quote }}
+  postgresql.conf: |
+    ssl = on
+    ssl_cert_file = '/etc/postgresql/tls/tls.crt'
+    ssl_key_file = '/etc/postgresql/tls/tls.key'

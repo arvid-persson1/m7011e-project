@@ -1,0 +1,23 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .Release.Name }}-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: {{ .Release.Name }}-tls-secret
+  issuerRef:
+    name: internal-self-signed
+    kind: ClusterIssuer
+  commonName: {{ .Release.Name }}-internal.{{ .Release.Namespace }}.svc.cluster.local
+  dnsNames:
+    - {{ .Release.Name }}-internal.{{ .Release.Namespace }}.svc.cluster.local
+    - {{ .Release.Name }}-internal.{{ .Release.Namespace }}.svc
+    - {{ .Release.Name }}-internal
+  subject:
+    organizations:
+      - internal
+  privateKey:
+    algorithm: RSA
+    encoding: PKCS1
+    size: 2048
+    rotationPolicy: Always
