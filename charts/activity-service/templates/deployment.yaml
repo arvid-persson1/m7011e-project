@@ -66,7 +66,7 @@ spec:
       volumes:
         - name: postgres-ca
           secret:
-            secretName: {{ .Release.Name }}-tls-secret
+            secretName: activity-service-postgres-tls-secret
             items:
               - key: ca.crt
                 path: ca.crt
