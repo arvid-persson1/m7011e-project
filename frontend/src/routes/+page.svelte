@@ -6,6 +6,8 @@
     import Newactivityform from "../lib/components/newactivityform.svelte";
     import { formatTime } from "#lib/util.ts";
     import { onMount } from "svelte";
+    import {authClient} from "#lib/client.ts";
+    const session = authClient.useSession();
     let doingTask = $state("");
     let time = $state(0);
 
@@ -44,46 +46,64 @@
 </svelte:head>
 <Header/>
 <main>
-    {#if doingTask}
-        <div class="hero">
-            <h1>Keep it up!</h1>
-            <div class="progress-container">
-                {#await getTaskInfo(doingTask)}
-                    <p class="progress">... for ... minutes</p>
-                    {:then taskInfo} 
-                    <div class="centercontainer">
-                        <div class="pulse" style="background-color: #{taskInfo.color};"></div>
-                        <div class="pulse pulse2" style="background-color: #{taskInfo.color};"></div>
-                    </div>
-                    <p class="progress">{taskInfo.name} for {formatTime(time)}.</p>
-                    <button onclick={stopActivity} class="redbutton">Stop {taskInfo.name}</button>
-                {/await}
+    {#if $session.data}
+        {#if doingTask}
+            <div class="hero">
+                <h1>Keep it up!</h1>
+                <div class="progress-container">
+                    {#await getTaskInfo(doingTask)}
+                        <p class="progress">... for ... minutes</p>
+                        {:then taskInfo} 
+                        <div class="centercontainer">
+                            <div class="pulse" style="background-color: #{taskInfo.color};"></div>
+                            <div class="pulse pulse2" style="background-color: #{taskInfo.color};"></div>
+                        </div>
+                        <p class="progress">{taskInfo.name} for {formatTime(time)}.</p>
+                        <button onclick={stopActivity} class="redbutton">Stop {taskInfo.name}</button>
+                    {/await}
+                </div>
+                
             </div>
-            
-        </div>
+        {:else}
+            <div class="hero">
+                <h1>What are you up to, {$session.data.user.name}?</h1>
+                <Modal basic button={false}>
+                    <Content>
+                        <Newactivityform startCallback={activityStarted}/>
+                    </Content>
+                    <Trigger>
+                        <button class="start">Start activity</button>
+                    </Trigger>
+                </Modal>
+            </div>
+        {/if}
+        <h2>Latest activity</h2>
+        {#await getLatestActivities()}
+            <p>Loading...</p>
+        {:then activities} 
+            <div class="activities">
+                {#each activities as activity}
+                    <Activity activity = {activity}/>
+                {/each}
+            </div>
+        {/await}
     {:else}
         <div class="hero">
-            <h1>What are you up to, Julia?</h1>
-            <Modal basic button={false}>
-                <Content>
-                    <Newactivityform startCallback={activityStarted}/>
-                </Content>
-                <Trigger>
-                    <button class="start">Start activity</button>
-                </Trigger>
-            </Modal>
+            <h1>Welcome to Timetracker!</h1>
+            <p>Please sign in to continue</p>
+            <button
+                onclick={async () => {
+                    await authClient.signIn.social({
+                        provider: "keycloak",
+                    })
+                }}
+            >
+                Sign in    
+            </button>
+
         </div>
     {/if}
-    <h2>Latest activity</h2>
-    {#await getLatestActivities()}
-        <p>Loading...</p>
-    {:then activities} 
-        <div class="activities">
-            {#each activities as activity}
-                <Activity activity = {activity}/>
-            {/each}
-        </div>
-    {/await}
+    
     
 </main>
 
@@ -102,6 +122,10 @@
     .hero {
         margin-block: 4rem;
         text-align: center;
+    }
+
+    .hero > p {
+        font-size: larger;
     }
 
     .start {

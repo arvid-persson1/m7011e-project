@@ -34,6 +34,15 @@ ingress:
     - { path: /api/active, service: activity-service }
     - { path: /docs/activity-service, service: activity-service }
 
+auth:
+  basePath: https://group-1-m7011e-ltu.se
+  issuer: https://auth.group-1-m7011e-ltu.se/realms/time-tracker
+  clientName: frontend
+  clientKey: KEYCLOAK_SECRET
+  existingClientSecret: frontend-auth
+  betterAuthKey: BETTER_AUTH_SECRET
+  existingBetterAuthSecret: frontend-auth
+
 resources:
   requests:
     cpu: 50m
