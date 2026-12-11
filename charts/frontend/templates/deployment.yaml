@@ -37,3 +37,20 @@ spec:
             periodSeconds: 10
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          env:
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "`auth.existingBetterAuthSecret` must be set" .Values.auth.existingBetterAuthSecret }}
+                  key: {{ .Values.auth.betterAuthKey }}
+            - name: BETTER_AUTH_URL
+              value: {{ .Values.auth.basePath }}
+            - name: KEYCLOAK_ID
+              value: {{ .Values.auth.clientName }}
+            - name: KEYCLOAK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "`auth.existingClientSecret` must be set" .Values.auth.existingClientSecret }}
+                  key: {{ .Values.auth.clientKey }}
+            - name: KEYCLOAK_ISSUER
+              value: {{ .Values.auth.issuer }}
