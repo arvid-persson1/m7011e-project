@@ -12,7 +12,7 @@ admin:
 
 database:
   vendor: postgres
-  host: keycloak-postgres-service
+  host: keycloak-postgres-internal
   port: 5432
   name: keycloak
   username: keycloak

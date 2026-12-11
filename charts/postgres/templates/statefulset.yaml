@@ -33,6 +33,7 @@ spec:
             - name: tmp
               mountPath: /tmp
       securityContext:
+        fsGroup: 999
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -99,3 +100,4 @@ spec:
         - name: tls-certs
           secret:
             secretName: {{ .Release.Name }}-tls-secret
+            defaultMode: 0640

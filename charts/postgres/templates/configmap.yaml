@@ -11,6 +11,7 @@ data:
   PGDATA: "/var/lib/postgresql/19/docker"
   TZ: {{ .Values.timezone | quote }}
   postgresql.conf: |
+    listen_addresses = '*'
     ssl = on
     ssl_cert_file = '/etc/postgresql/tls/tls.crt'
     ssl_key_file = '/etc/postgresql/tls/tls.key'

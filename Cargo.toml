@@ -13,7 +13,7 @@ repository = "https://www.github.com/arvid-persson1/m7011e-project"
 
 [workspace.dependencies]
 rocket = { version = "=0.5.1", default-features = false, features = ["http2"] }
-sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls"] }
 auth = { version = "0.1.0", path = "common/auth" }
 serde = { version = "1.0.229", default-features = false, features = ["std"] }
 rocket_okapi = { version = "0.9.0", default-features = false, features = ["swagger", "preserve_order"] }
