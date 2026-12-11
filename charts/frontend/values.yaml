@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/arvid-persson1/frontend
-  tag: sha-a0539b329208cbeea2c6a2a589249dbeb9e2e335
+  tag: sha-0ec1da0d4a89377f39dd93f55df89271b42fa869
   pullPolicy: IfNotPresent
 
 service:
