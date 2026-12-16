@@ -296,11 +296,19 @@ pub(crate) async fn update_group(
     }
 
     let Json(GroupUpdate { name }) = body;
-    query_file!("queries/groups/update.sql", group_id, name)
+
+    if let Some(name) = name {
+        query_file!(
+            "queries/groups/rename.sql",
+            group_id,
+            name,
+            user.claims.user_id()
+        )
         .execute(&**pool)
-        .await
-        .map(|_| Status::NoContent)
-        .map_err(Into::into)
+        .await?;
+    }
+
+    Ok(Status::NoContent)
 }
 
 /// Set the image for `group_id`.
@@ -335,6 +343,7 @@ pub(crate) async fn set_group_image(
         group_id,
         body,
         extension,
+        user.claims.user_id(),
     )
     .execute(&**pool)
     .await
@@ -394,22 +403,22 @@ pub(crate) async fn update_member(
     let Json(MemberUpdate { role }) = body;
 
     let user_role = get_role(pool, user_id, group_id).await?;
-    if let Some(ref role) = role
-        && (user_role <= *role || !user_role.can_assign_roles())
-    {
-        return Err(Error::forbidden());
+    if let Some(role) = role {
+        if user_role <= role || !user_role.can_assign_roles() {
+            return Err(Error::forbidden());
+        }
+
+        query_file!(
+            "queries/membership/set_role.sql",
+            group_id,
+            user.claims.user_id(),
+            role as _,
+        )
+        .execute(&**pool)
+        .await?;
     }
 
-    query_file!(
-        "queries/membership/update.sql",
-        group_id,
-        user.claims.user_id(),
-        role as _,
-    )
-    .execute(&**pool)
-    .await
-    .map(|_| Status::NoContent)
-    .map_err(Into::into)
+    Ok(Status::NoContent)
 }
 
 /// Remove `user_id` from `group_id`.
@@ -440,9 +449,14 @@ pub(crate) async fn remove_member(
         }
     }
 
-    query_file!("queries/membership/remove.sql", group_id, user_id)
-        .execute(&**pool)
-        .await
-        .map(|_| Status::NoContent)
-        .map_err(Into::into)
+    query_file!(
+        "queries/membership/remove.sql",
+        group_id,
+        user_id,
+        user.claims.user_id()
+    )
+    .execute(&**pool)
+    .await
+    .map(|_| Status::NoContent)
+    .map_err(Into::into)
 }
