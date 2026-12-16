@@ -76,7 +76,7 @@ The user service serves two purposes:
 
 The decision to have group logic reside in the user service is primarily because of the tight logical coupling between users and groups as concepts, and since nearly every endpoint returning group data also needs to return some user data (e.g. member list), and introducing a service split here would introduce more latency and failure cases (loss of ACID) than the separation could justify.
 
-When a user is invited to a group, an authorized member of the group creates an invite link which may then be shared. A user visiting this link can preview the group and choose whether they want to join. Invites are strictly single-use. The identity of the creator and consumer, as well as the time of consumption, is persisted. Users are strictly soft-deleted, although it would not be a technical error to hard-delete one.
+When a user is invited to a group, an authorized member of the group creates an invite link which may then be shared. A user visiting this link can preview the group and choose whether they want to join. Invites are strictly single-use. The identity of the creator and consumer, as well as the time of consumption, is persisted.
 
 #### Activity service
 
@@ -112,7 +112,7 @@ Naturally the frontend will largely be nonfunctional without the backend service
 
 To build documentation for a package, use `cargo doc --package PACKAGE`. Add `--document-private-items` to also show and document non-public symbols and `--no-deps` to _not_ document dependencies, significantly improving build time and output size but possibly leaving broken links.
 
-While the app is live, Swagger UI is available at https://group-1-m7011e-ltu.se/docs/user-service/index.html. To view OpenAPI documentation, start any service and fetch `openapi.json`. See package documentation for the path to this file.
+While the app is live, Swagger UI is available. Consult package documentation for the URL to this. To view OpenAPI documentation, start any service and fetch `openapi.json`. See package documentation for the path to this file.
 
 ## Security
 
@@ -122,13 +122,17 @@ This project does not conform to any particular security standard, but attempts 
 
 Sealed secrets is used to [store secrets encrypted in Git](gitops/manifests/sealed-secrets/). This is not so much a security feature as it is part of the declarative state. The main benefits are disaster recovery, unification, and leaving an audit trail. It allows creation of secrets without needing admin access to the live cluster. Although key renewal is not set up, this would also ease that process.
 
-Secrets are decrypted on-demand automatically by the controller using the private key which is stored in the cluster.
+Secrets are decrypted on-demand automatically by the controller using the private key which is managed by the cluster.
+
+### Service runtime
+
+Services run inside images built on Google's distroless images, meaning among other things tools like `curl` are unavailable, no shell exists and no package manager. The serrvice binary itself runs as a non-root user and with minimal permissions. This exposes a minimal attack surface. The system dependencies—OpenSSL certificates, libssl, and libcrypto—are copied over from an earlier build step built on a compatible image where they have been installed through apt.
 
 ### Postgres
 
 The Postgres process runs as non-root inside its container, without access to privilege escalation and with all kernel capabilities dropped. The password is pulled from a sealed secret. A headless service is backed by a face such that Postgres does not listen on public interfaces; however, any pod within the cluster can (attempt to) connect to it, and it can reach other units.
 
-There is no audit logging, neither through tools like pgaudit or through tables explicitly storing a history of for example updates to group members' roles or creation of group invites.
+Audit logging through explicit log tables are implemented only for the user service and on the branch `audit_logs`, though not yet merged into `main` and as such not live in the cluster. These logs cover updates to groups (names and images) as well as to members in groups (role and membership status, e.g. kicking a member). Tools like pgaudit are not used. There is also no functionality to export the logs or general user data without direct database access, violating GDPR data portability.
 
 AppArmor profile being `Unconfined` is a patch suggested by course administrators due to a quirk with the VM setup and could (and should) likely be removed without any issues in a different environment. It might also be possible to set `readOnlyRootFilesystem` and unset `automountServiceAccountToken` with only minor modifications, although this hasn't been tried. This came down purely to a matter of time constraints. The current initialization step uses a temporary period of higher privilege to set up some mounts and permissions: there is likely a way to restrict this access further, although it should be noted that this attack surface only exists when a new database is created, not during "runtime".
 
@@ -136,23 +140,27 @@ Fine-grained database level controls such as RLS and column-level privileges are
 
 On the note of data integrity, no backup system is implemented and the current setup makes it very easy to leave it in a state where old data is pruned entirely. This was considered acceptable for this school project without any real data. Additionally, the database schemas as currently implemented do not have strict data validation checks, rather leaving validation work to the backend services (which would be doing that work in any case). This was also the result of time constraints.
 
-### Service runtime
-
-Services run inside images built on Google's distroless images, meaning among other things tools like `curl` are unavailable, no shell exists and no package manager. The serrvice binary itself runs as a non-root user and with minimal permissions. This exposes a minimal attack surface. The system dependencies—OpenSSL certificates, libssl, and libcrypto—are copied over from an earlier build step built on a compatible image where they have been installed through apt.
-
 ### Keycloak
 
 All authentication in the app is handled by Keycloak. Hardening is implemented by disabling unnecessary and legacy features such as implicit flow and direct grant, as well as restricting access as much as possible. Tokens are scoped by audience and backend services validate it. Services are authenticated as their own clients instead of storing long-lived static secrets when they need to comminucate between each other. The master realm is not used for application purposes.
 
-For development reasons, the admin console is left publicly reachable at https://auth.group-1-m7011e-ltu.se/ (note again that this URL may be repurposed in the future), though it naturally still requires logging in as an admin user. The initial bootstrap admin account is used and no MFA is enforced for it. Unused provided clients and accounts are deleted.
+For development reasons, the admin console is left publicly reachable at https://auth.group-1-m7011e-ltu.se/ (note again that this URL may be repurposed in the future), though it naturally still requires logging in as an admin user. The initial bootstrap `admin` account is used and no MFA is enforced for it. Unused provided clients and accounts are deleted.
 
 Backends may cache values like Keycloak public keys, but only conforming to directives given by the Keycloak deployment itself. Other security features, such as password rules, are left as Keycloak defaults.
 
 Keycloak is run as non-root using proper `start` mode (as opposed to `start-dev`), denying certain less secure but common quick-and-easy flows.
 
+### Data privacy
+
+The data collected per user consists of the login credentials (managed by Keycloak), profile picture, as well as non-personal activity and group data (time spent in tasks, group membership, etc.). The frontend does not use any analytics, telemetry, or tracking. All data is entirely self-hosted, and no data is sold or shared with any external parties.
+
+Users are only ever soft-deleted. On the `audit_logs` branch, logs pertaining to a deleted user are anonymized, retaining the event but wiping who performed them and any associated user data. Proof is kept that the user as deleted but their data is unrecoverable. This conforms with both GDPR accountability and right of erasure.
+
 ### Argo
 
-TODO
+The setup uses the [app-of-apps](gitops/root-app.yaml) pattern to automatically manage discovery of new applications. This is an operational hazard as anyone who can push to the `gitops/` directory has some access to the cluster: this must therefore be considered a privileged boundary. For a non-school project, some form of Git protection would be imposed such as restricting push access to the main branch, requiring reviews on pull requests and disabling force pushes, by-path access control (CODEOWNERS), etc. As it stands, all team members (and only these) have full access to creating, modifying or deleting any file in the repository. Git by nature provides audit logging for changes to repository files. Git security, in general, is a topic not exercised in this project.
+
+Similar to Keycloak, the default `admin` account is enabled and used.
 
 ### RBAC
 
@@ -160,7 +168,7 @@ The app doesn't have a concept of "friends" as some similar platforms do. Rather
 
 Members in groups have roles. The creator of a group is assigned as its owner, a role which is implicitly above all others. Roles are modelled in a strictly hierarchical system, with the current order being `owner > admin > member`. Actions in a group are gated by a minimal role required to perform them (`member` if unspecified). For example, only admins can invite people to a group, and only the owner can delete it. The architecture allows for creation of more roles and transfer of ownership, although endpoints to perform these actions do not currently exist. Operations like changing a user's role and kicking them from the group can only target users of roles below the executor's.
 
-Fine-grained permission control, like what an app like Discord does, was considered overkill for this project: groups are intended to be small (although no limit is actually enforced) and the number of possible actions within a group is small. For the same reason, the decision that a user has exactly one role seemed appropriate.
+Fine-grained permission control, like what some other apps have, was considered overkill for this project: groups are intended to be small (although no limit is actually enforced) and the number of possible actions within a group is small. For the same reason, the decision that a user has exactly one role seemed appropriate.
 
 ### Zero-trust and data validation
 
@@ -178,8 +186,4 @@ Most of the current endpoints do not require any non-trivial amount of data vali
 
 The app is served on HTTPS. The certificate is signed by Let's Encrypt and automatically managed and renewed by cert-manager. TLS terminates at the ingress (Traefik), after which mTLS built on Linkerd is used for communications between Traefik and frontend/backend, as well as inter-service communcation. This is done through sidecars, affecting all meshed pods, and is completely transparent to application code. Services and Keycloak use native PostgreSQL TLS with certificate verification for communicating with their respective databases.
 
-Time constraints did not allow us to set up network policies for all components. [The one for Keycloak](charts/keycloak/templates/networkpolicy.yaml) may serve as a demonstration, restricting traffic to strictly that to and from whitelisted ingress/egress patterns. 
-
-## Would-be future additions, briefly
-
-TODO
+Time constraints did not allow us to set up network policies for all components. [The one for Keycloak](charts/keycloak/templates/networkpolicy.yaml) may serve as a demonstration, restricting traffic to strictly that to and from whitelisted ingress/egress patterns.
