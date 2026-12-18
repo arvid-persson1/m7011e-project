@@ -1,9 +1,13 @@
 <script lang="ts">
     import Group from "#lib/components/group.svelte";
     import Header from "#lib/components/header.svelte";
-    import { createGroup, getGroups } from "#lib/fetcher.ts";
+    import { createGroup, getGroups, type GroupInfo } from "#lib/fetcher.ts";
     import { Content, Modal, Trigger } from "sv-popup";
     import {goto} from "$app/navigation";
+    import { onMount } from "svelte";
+
+    let groupPromise = $state<Promise<Array<GroupInfo>>>();
+
     function groupFormSubmitted(event:SubmitEvent) {
         event.preventDefault(); // Stop form from redirecting
         let name = (document.getElementById("name") as HTMLInputElement).value;
@@ -12,6 +16,10 @@
             goto("/group/"+id);
         })
     }
+
+    onMount(() => {
+        groupPromise = getGroups();
+    })
 </script>
 <svelte:head>
     <title>Your Groups | Timetracker</title> 
@@ -20,7 +28,7 @@
 <main>
     <h1>Your Groups</h1>
     <div class="groups">
-        {#await getGroups()}
+        {#await groupPromise}
             <p>Loading...</p>
         {:then groups} 
             {#each groups as group}

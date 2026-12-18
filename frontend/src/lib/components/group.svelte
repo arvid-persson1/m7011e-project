@@ -4,7 +4,6 @@
     import Profilepic from "./profilepic.svelte";
 
     let {groupInfo}: {groupInfo:GroupInfo} = $props()
-
     
     
 </script>

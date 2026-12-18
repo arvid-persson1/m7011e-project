@@ -25,7 +25,13 @@ use {
         users::*,
     },
     auth::validator,
-    rocket::{build, launch, routes},
+    rocket::{
+        build,
+        launch,
+        routes,
+        http::Method
+    },
+    rocket_cors::{Cors, CorsOptions, AllowedOrigins},
     rocket_okapi::{
         openapi_get_routes,
         settings::{OpenApiSettings, UrlObject},
@@ -43,6 +49,25 @@ const PUBLIC_BASE_URL: &str = "";
 
 /// Base path of the API documentation: Swagger UI, with the spec at `openapi.json` under it.
 const DOCS_PATH: &str = "/docs/user-service";
+
+/// Creates cors options
+fn make_cors() -> Cors {
+    let allowed_origins = AllowedOrigins::some_exact(&[ // 4.
+        "http://localhost:5173", // For dev purposes
+        "http://127.0.0.1:5173",
+        "https://group-1-m7011e-ltu.se/", // Same origin, may not be needed to explicitly include it
+    ]);
+
+    CorsOptions { // 5.
+        allowed_origins,
+        allowed_methods: vec![Method::Get, Method::Post].into_iter().map(From::from).collect(), // 1.
+        allow_credentials: true,
+        ..Default::default()
+    }
+    .to_cors()
+    .expect("error while building CORS")
+}
+
 
 /// Entrypoint.
 ///
@@ -117,4 +142,5 @@ async fn rocket() -> _ {
                 ..Default::default()
             }),
         )
+        .attach(make_cors())
 }
