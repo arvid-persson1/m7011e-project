@@ -25,13 +25,8 @@ use {
         users::*,
     },
     auth::validator,
-    rocket::{
-        build,
-        launch,
-        routes,
-        http::Method
-    },
-    rocket_cors::{Cors, CorsOptions, AllowedOrigins},
+    rocket::{build, http::Method, launch, routes},
+    rocket_cors::{AllowedOrigins, Cors, CorsOptions},
     rocket_okapi::{
         openapi_get_routes,
         settings::{OpenApiSettings, UrlObject},
@@ -52,22 +47,26 @@ const DOCS_PATH: &str = "/docs/user-service";
 
 /// Creates cors options
 fn make_cors() -> Cors {
-    let allowed_origins = AllowedOrigins::some_exact(&[ // 4.
+    let allowed_origins = AllowedOrigins::some_exact(&[
+        // 4.
         "http://localhost:5173", // For dev purposes
         "http://127.0.0.1:5173",
         "https://group-1-m7011e-ltu.se/", // Same origin, may not be needed to explicitly include it
     ]);
 
-    CorsOptions { // 5.
+    CorsOptions {
+        // 5.
         allowed_origins,
-        allowed_methods: vec![Method::Get, Method::Post].into_iter().map(From::from).collect(), // 1.
+        allowed_methods: vec![Method::Get, Method::Post]
+            .into_iter()
+            .map(From::from)
+            .collect(), // 1.
         allow_credentials: true,
         ..Default::default()
     }
     .to_cors()
     .expect("error while building CORS")
 }
-
 
 /// Entrypoint.
 ///
