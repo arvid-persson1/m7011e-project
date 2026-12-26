@@ -59,10 +59,16 @@ fn make_cors() -> Cors {
 
     CorsOptions {
         allowed_origins,
-        allowed_methods: vec![Method::Get, Method::Post, Method::Delete, Method::Put, Method::Patch]
-            .into_iter()
-            .map(From::from)
-            .collect(), // 1.
+        allowed_methods: vec![
+            Method::Get,
+            Method::Post,
+            Method::Delete,
+            Method::Put,
+            Method::Patch,
+        ]
+        .into_iter()
+        .map(From::from)
+        .collect(),
         allow_credentials: true,
         ..Default::default()
     }
