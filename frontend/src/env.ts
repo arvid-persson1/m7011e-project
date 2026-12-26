@@ -30,5 +30,9 @@ export const variables = defineEnvVars({
     },
     KEYCLOAK_ISSUER: {
         schema: (value) => {return build_optional(value)}
+    },
+    PUBLIC_API_URL: {
+        schema: (value) => {return build_optional(value)},
+        public: true
     }
 })

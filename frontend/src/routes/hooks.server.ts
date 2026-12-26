@@ -10,7 +10,7 @@ export const handle: Handle = async function ({event, resolve}) {
     })
 
     if (session) {
-        // @ts-ignore
+        // @ts-ignore silly ts errors
         event.locals.session = session.session;
         // @ts-ignore
         event.locals.user = session.user;

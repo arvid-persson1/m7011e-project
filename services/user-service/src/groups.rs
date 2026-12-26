@@ -27,7 +27,7 @@ use {
 /// - [`Forbidden`](Error::Forbidden) if they aren't a member.
 /// - [`Internal`](Error::Internal) if database operations fail.
 async fn ensure_member(pool: &PgPool, user_id: Uuid, group_id: Uuid) -> Result<(), Error> {
-    query_file_scalar!("queries/membership/is_member.sql", user_id, group_id)
+    query_file_scalar!("queries/membership/is_member.sql", group_id, user_id)
         .fetch_one(pool)
         .await?
         .ok_or_else(Error::forbidden)
