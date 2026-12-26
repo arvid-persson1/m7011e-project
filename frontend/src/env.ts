@@ -19,8 +19,9 @@ export const variables = defineEnvVars({
     BETTER_AUTH_SECRET: {
 	    schema: (value) => {return build_optional(value)}
     },
-    BETTER_AUTH_URL: {
-        schema: (value) => {return build_optional(value, "http://localhost")} // Needs a default address value
+    HOST_URL: {
+        schema: (value) => {return build_optional(value, "http://localhost")}, // Needs a default address value
+        public: true
     },
     KEYCLOAK_ID: {
         schema: (value) => {return build_optional(value)}

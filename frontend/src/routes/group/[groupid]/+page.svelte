@@ -1,12 +1,32 @@
 <script lang="ts">
+    import { apiCall, Method } from "#lib/api.js";
     import Header from "#lib/components/header.svelte";
     import Timeline from "#lib/components/timeline.svelte";
     import { Modal, Content, Trigger } from "sv-popup";
+    import { HOST_URL } from "$app/env/public";
+    import Errormsg from "#lib/components/errormsg.svelte";
     let { data } = $props();
-
+    let inviteError = $state<string>("");
+    let inviteLink = $state<string>("");
+    let inviteButtonText = $state<string>("Copy link");
     function createNewTask(event:SubmitEvent) {
         event.preventDefault(); // Stop form from redirecting
         // TODO: send API calls
+    }
+
+    async function createInvite() {
+        inviteError = ""
+        inviteButtonText = "Copy link"
+        apiCall(`/group/${data.groupID}/invite`,Method.POST).then((id) => {
+            inviteLink = HOST_URL + "/join/" + id;
+        }).catch((err) => {
+            inviteError = err;
+        });
+    }
+
+    function copyInvite() {
+        navigator.clipboard.writeText(inviteLink);
+        inviteButtonText = "Invite copied!"
     }
 
 </script>
@@ -18,12 +38,17 @@
 <div class="actions">
     <Modal basic>
         <Content>
-            <h2>Invite created!</h2>
-            <p>...Invite link</p>
-            <button>Copy link</button>
+            {#if inviteLink}
+                <h2>Invite created!</h2>
+                <p>{inviteLink}</p>
+                <button onclick={copyInvite}>{inviteButtonText}</button>
+            {:else}
+                <h2>Creating invite...</h2>
+            {/if}
+            <Errormsg msg={inviteError}></Errormsg>
         </Content>
         <Trigger>
-            <button>Invite</button>
+            <button onclick={createInvite}>Invite</button>
         </Trigger>
     </Modal>
 

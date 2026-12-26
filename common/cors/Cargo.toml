@@ -1,0 +1,13 @@
+[package]
+name = "cors"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rocket = { workspace = true, features = ["uuid"] }
+rocket_cors = { workspace = true }
+
+[lints]
+workspace = true

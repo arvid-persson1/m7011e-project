@@ -35,7 +35,6 @@ ingress:
     - { path: /docs/activity-service, service: activity-service }
 
 auth:
-  basePath: https://group-1-m7011e-ltu.se
   issuer: https://auth.group-1-m7011e-ltu.se/realms/time-tracker
   clientName: frontend
   clientKey: KEYCLOAK_SECRET
@@ -45,6 +44,9 @@ auth:
 
 api:
   path: https://group-1-m7011e-ltu.se/api
+
+frontend:
+  path: https://group-1-m7011e-ltu.se
 
 resources:
   requests:

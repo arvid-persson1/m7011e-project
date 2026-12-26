@@ -45,8 +45,8 @@ spec:
                 secretKeyRef:
                   name: {{ required "`auth.existingBetterAuthSecret` must be set" .Values.auth.existingBetterAuthSecret }}
                   key: {{ .Values.auth.betterAuthKey }}
-            - name: BETTER_AUTH_URL
-              value: {{ .Values.auth.basePath }}
+            - name: HOST_URL
+              value: {{ .Values.frontend.path }}
             - name: KEYCLOAK_ID
               value: {{ .Values.auth.clientName }}
             - name: KEYCLOAK_SECRET

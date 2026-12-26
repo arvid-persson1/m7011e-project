@@ -2,11 +2,12 @@
     import Activity from "#lib/components/activity.svelte";
     import Header from "#lib/components/header.svelte";
     import { Modal, Content, Trigger} from "sv-popup";
-    import { getLatestActivities, getTaskInfo } from "#lib/fetcher.ts";
+    import { getLatestActivities } from "#lib/fetcher.ts";
     import Newactivityform from "../lib/components/newactivityform.svelte";
     import { formatTime } from "#lib/util.ts";
     import { onMount } from "svelte";
     import {authClient} from "#lib/client.ts";
+    import { apiCall, Method } from "#lib/api.ts";
     const session = authClient.useSession();
     let doingTask = $state("");
     let time = $state(0);
@@ -38,7 +39,9 @@
     }
     
     function stopActivity() {
-        doingTask = "";
+        apiCall("/stop/"+doingTask,Method.POST).then(() => {
+            doingTask = "";
+        })
     }
 </script>
 <svelte:head>
@@ -51,16 +54,22 @@
             <div class="hero">
                 <h1>Keep it up!</h1>
                 <div class="progress-container">
-                    {#await getTaskInfo(doingTask)}
+                    <div class="centercontainer">
+                        <div class="pulse" style="background-color: #ee8888;"></div>
+                        <div class="pulse pulse2" style="background-color: #ee8888;"></div>
+                    </div>
+                    <p class="progress">Doing something for {formatTime(time)}.</p>
+                    <button onclick={stopActivity} class="redbutton">Stop</button>
+                    <!--{#await getTaskInfo(doingTask)}
                         <p class="progress">... for ... minutes</p>
-                        {:then taskInfo} 
+                    {:then taskInfo} 
                         <div class="centercontainer">
                             <div class="pulse" style="background-color: #{taskInfo.color};"></div>
                             <div class="pulse pulse2" style="background-color: #{taskInfo.color};"></div>
                         </div>
                         <p class="progress">{taskInfo.name} for {formatTime(time)}.</p>
                         <button onclick={stopActivity} class="redbutton">Stop {taskInfo.name}</button>
-                    {/await}
+                    {/await}--> <!--Waiting for more endpoints-->
                 </div>
                 
             </div>
