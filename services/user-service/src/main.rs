@@ -45,19 +45,21 @@ const PUBLIC_BASE_URL: &str = "";
 /// Base path of the API documentation: Swagger UI, with the spec at `openapi.json` under it.
 const DOCS_PATH: &str = "/docs/user-service";
 
-/// Creates cors options
+/// Creates cors options.
+///
+/// # Panics
+///
+/// Panics if building of Cors object fails.
 fn make_cors() -> Cors {
     let allowed_origins = AllowedOrigins::some_exact(&[
-        // 4.
         "http://localhost:5173", // For dev purposes
         "http://127.0.0.1:5173",
         "https://group-1-m7011e-ltu.se/", // Same origin, may not be needed to explicitly include it
     ]);
 
     CorsOptions {
-        // 5.
         allowed_origins,
-        allowed_methods: vec![Method::Get, Method::Post]
+        allowed_methods: vec![Method::Get, Method::Post, Method::Delete, Method::Put, Method::Patch]
             .into_iter()
             .map(From::from)
             .collect(), // 1.
