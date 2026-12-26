@@ -1,4 +1,4 @@
-//! Helper for creating cors config for this projects services
+//! Helper for creating cors config for this projects services.
 
 use {
     rocket::http::Method,
@@ -10,6 +10,7 @@ use {
 /// # Panics
 ///
 /// Panics if building of Cors object fails.
+#[inline]
 pub fn make_cors() -> Cors {
     let allowed_origins = AllowedOrigins::some_exact(&[
         "http://localhost:5173", // For dev purposes
