@@ -2,6 +2,14 @@
 import { authClient } from "#lib/auth-client.ts";
 import { PUBLIC_API_URL } from "$app/env/public";
 
+export enum Method {
+    GET = "GET",
+    POST = "POST",
+    DELETE = "DELETE",
+    PUT = "PUT",
+    PATCH = "PATCH",
+}
+
 async function getKeycloakAccessToken(): Promise<string> {
     const { data, error } =
         await authClient.getAccessToken({
@@ -17,14 +25,15 @@ async function getKeycloakAccessToken(): Promise<string> {
     return data.accessToken;
 }
 
-export async function apiPost<T>(
+export async function apiCall<T>(
     path: string,
-    body: string
+    method: Method,
+    body: string | null = null
 ): Promise<T> {
     return apiFetch<T>(
         path,
         {
-            method: "POST",
+            method: method,
             body: body
         }
     )

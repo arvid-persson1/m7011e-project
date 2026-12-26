@@ -9,6 +9,7 @@ repository.workspace = true
 rocket = { workspace = true, features = ["json", "uuid"] }
 sqlx = { workspace = true, features = ["derive", "macros", "migrate", "postgres", "uuid"] }
 auth = { workspace = true, features = ["openapi"] }
+cors = { workspace = true }
 tokio = { workspace = true, features = ["macros"] }
 serde = { workspace = true, features = ["derive"] }
 rocket_cors = { workspace = true }

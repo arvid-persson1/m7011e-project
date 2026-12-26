@@ -23,6 +23,7 @@ use {
         users::UserServiceClient,
     },
     auth::validator,
+    cors::make_cors,
     rocket::{build, launch, routes},
     rocket_okapi::{
         openapi_get_routes,
@@ -105,4 +106,5 @@ async fn rocket() -> _ {
                 ..Default::default()
             }),
         )
+        .attach(make_cors())
 }

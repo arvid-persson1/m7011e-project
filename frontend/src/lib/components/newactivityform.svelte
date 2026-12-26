@@ -1,11 +1,12 @@
 <script lang="ts">
+    import { apiCall, Method } from "#lib/api.ts";
     import { getGroupInfo, getTasks } from "#lib/fetcher.ts";
     let {startCallback = $bindable() } = $props();
 
     function startActivity(taskID:string) {
-        // TODO: Call API here...
-
-        startCallback(taskID);
+        apiCall("/start/"+taskID,Method.POST).then(() => {
+            startCallback(taskID);
+        })
     }
 
 </script>

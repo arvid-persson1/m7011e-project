@@ -1,5 +1,5 @@
 import type { Activity } from "./components/activity.svelte";
-import { apiFetch, apiPost } from "./api";
+import { apiFetch, apiCall, Method } from "./api";
 
 // Class acts as a layer between method calls and api requests
 // Used to implement dummy values in order to test without api
@@ -54,23 +54,20 @@ export async function getGroups(): Promise<Array<GroupInfo>> {
 }
 
 export async function getLatestActivities(): Promise<Array<Activity>> {
-    return [
+    return apiFetch("/latest");
+    /*return [
         {user: "f105", task_group: "2163", task_name: "League", task_color: "dd88ff", task_emojie: "🕹️", start: Math.floor(Date.now()/100000)*100-2000, end: null},
         {user: "f105", task_group: "91a2", task_name: "Gaming", task_color: "88ddff", task_emojie: "🕹️", start: 1796193600, end: 1796213600},
         {user: "53ba", task_group: "91a2", task_name: "Baking", task_color: "aaeebb", task_emojie: "🍪", start: 1796279000, end: 1796285000},
-    ]
+    ]*/
 }
 
 export async function getTasks(): Promise<Array<TaskInfo>> {
-    return Object.values(testTaskData);
-}
-
-export async function getTaskInfo(uuid:string) {
-    return testTaskData[uuid];
+    return apiFetch("/tasks")
 }
 
 export async function createGroup(name:string) {
-    const newId = await apiPost("/group/", name)
+    const newId = await apiCall("/group/", Method.POST, name)
     return newId;
 }
 
