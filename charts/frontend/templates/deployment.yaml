@@ -56,3 +56,5 @@ spec:
                   key: {{ .Values.auth.clientKey }}
             - name: KEYCLOAK_ISSUER
               value: {{ .Values.auth.issuer }}
+            - name: PUBLIC_API_URL
+              value: {{ .Values.api.path }}

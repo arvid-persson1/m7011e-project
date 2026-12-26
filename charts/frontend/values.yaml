@@ -43,6 +43,9 @@ auth:
   betterAuthKey: BETTER_AUTH_SECRET
   existingBetterAuthSecret: frontend-auth
 
+api:
+  path: https://group-1-m7011e-ltu.se/api
+
 resources:
   requests:
     cpu: 50m
