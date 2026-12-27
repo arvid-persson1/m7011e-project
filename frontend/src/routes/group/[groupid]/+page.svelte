@@ -9,9 +9,24 @@
     let inviteError = $state<string>("");
     let inviteLink = $state<string>("");
     let inviteButtonText = $state<string>("Copy link");
+    let creatingTask = $state();
+    let taskCreateError = $state("");
     function createNewTask(event:SubmitEvent) {
         event.preventDefault(); // Stop form from redirecting
-        // TODO: send API calls
+        const formData = new FormData(event.target as HTMLFormElement);
+
+        // General dict type
+        const body:{[key:string]:string} = {
+            group_id: data.groupID
+        };
+        // Add the name, color and emoji fields from the form
+        for (let field of formData) {
+            const [key, value] = field;
+            body[key] = value as string;
+        }
+        body.color = body.color.replace("#",""); // api expects color code without #
+        console.log(body);
+        creatingTask = apiCall(`/task`,Method.POST,JSON.stringify(body))
     }
 
     async function createInvite() {
@@ -34,7 +49,7 @@
 <main>
 <h1>{data.groupInfo.name}</h1>
 <h2>Timeline</h2>
-<Timeline groupID={data.groupID} from={Date.now()/1000 - 3600*24} to={Date.now()/1000+3600} />
+<Timeline groupID={data.groupID} from={Date.now()/1000 - 3600*24} to={Date.now()/1000+3600} members={data.memberTable} />
 <div class="actions">
     <Modal basic>
         <Content>
@@ -66,9 +81,11 @@
                 </div>
                 <div>
                     <label for="emojie">Task emojie</label>
-                    <input type="text" name="emojie" id="emojie" maxlength="1">
+                    <!--Emojies are two chars wide-->
+                    <input type="text" name="emoji" id="emoji" maxlength="2">
                 </div>
                 <button>Create</button>
+                <Errormsg msg={taskCreateError}></Errormsg>
             </form>
             
         </Content>

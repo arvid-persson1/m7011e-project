@@ -1,5 +1,6 @@
 <script lang="ts">
     import {authClient} from "#lib/client.ts";
+    import Signinbutton from "./signinbutton.svelte";
     const session = authClient.useSession();
 </script>
 
@@ -22,15 +23,7 @@
                 Sign Out
                 </button>
             {:else}
-                <button
-                    onclick={async () => {
-                        await authClient.signIn.social({
-                            provider: "keycloak",
-                        })
-                    }}
-                >
-                    Sign in    
-                </button>
+                <Signinbutton></Signinbutton>
             {/if}
         </div>
     </header>

@@ -1,6 +1,7 @@
 
 import { authClient } from "#lib/auth-client.ts";
-import { PUBLIC_API_URL } from "$app/env/public";
+import { PUBLIC_API_URL, HOST_URL } from "$app/env/public";
+import { goto } from "$app/navigation";
 
 export enum Method {
     GET = "GET",
@@ -23,6 +24,18 @@ async function getKeycloakAccessToken(): Promise<string> {
     }
 
     return data.accessToken;
+}
+
+export async function assertApiAccess() {
+    try {
+        // If this succedes we got api access
+        let token = await getKeycloakAccessToken();
+    } catch (e) {
+        // If we can't access the api, we might as well log out
+        authClient.signOut().then(() => {
+            goto(HOST_URL.toString());
+        })
+    }
 }
 
 export async function apiCall<T>(
@@ -62,6 +75,13 @@ export async function apiFetch<T>(
     if (!response.ok) {
         throw new Error(`API error: ${response.status}`);
     }
-
-    return response.json() as Promise<T>;
+    const contentType = response.headers.get("content-type");
+    
+    if(contentType && contentType.indexOf("application/json") !== -1) {
+        const object = await response.json(); 
+        return object;
+    } else {
+        // Treat as text
+        return response.text() as Promise<T>;
+    } 
 }
