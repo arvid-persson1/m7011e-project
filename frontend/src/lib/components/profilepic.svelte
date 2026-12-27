@@ -16,7 +16,7 @@
     {#if imageurl}
         <img src="{imageurl}" alt="" height="{size}">
     {:else}
-        <span>{getNameInitials()}</span>
+        <span style="font-size: {size*0.7}px;">{getNameInitials()}</span>
     {/if}
 </div>
 
@@ -30,7 +30,6 @@
     }
     .image-container {
         border-radius: 50%;
-        font-size: 4em;
         background-color: var(--accent-strong);
         color: white;
         font-family: "Suez One", "Sans";
