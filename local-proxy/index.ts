@@ -13,7 +13,7 @@ const userService = createProxyMiddleware<Request, Response>({
 
 const activityService = createProxyMiddleware<Request, Response>({
   target: 'http://localhost:8000',
-  pathFilter: ['/api/task', '/api/tasks', '/api/latest', '/api/timeline', '/api/start', '/api/stop', '/api/active', '/api/activity-service']
+  pathFilter: ['/api/task', '/api/tasks', '/api/latest', '/api/timeline', '/api/start', '/api/stop', '/api/active', '/api/current', '/api/activity-service']
 });
 
 app.use('/', userService);

@@ -1,22 +1,22 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT\n    a.user_id,\n    t.name AS task_name,\n    t.color AS task_color,\n    t.emoji AS task_emoji,\n    a.start_time,\n    a.end_time\nFROM activities a\nJOIN tasks t ON t.id = a.task_id\nWHERE t.group_id = $1\n    AND a.start_time <= $2\n    AND (a.end_time IS NULL OR a.end_time >= $3)\nORDER BY a.start_time\n",
+  "query": "SELECT\n    t.id,\n    t.name,\n    t.color,\n    t.emoji,\n    t.group_id,\n    a.start_time,\n    a.end_time\nFROM activities a\nJOIN tasks t ON t.id = a.task_id\nWHERE a.user_id = $1\n    AND a.start_time <= $2\n    AND (a.end_time IS NULL OR a.end_time >= $3)\n    AND ($4::UUID[] IS NULL OR t.group_id = ANY($4))\nORDER BY a.start_time\n",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "user_id",
+        "name": "id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "activities",
-            "name": "user_id"
+            "table": "tasks",
+            "name": "id"
           }
         }
       },
       {
         "ordinal": 1,
-        "name": "task_name",
+        "name": "name",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "task_color",
+        "name": "color",
         "type_info": "Varchar",
         "origin": {
           "Table": {
@@ -38,7 +38,7 @@
       },
       {
         "ordinal": 3,
-        "name": "task_emoji",
+        "name": "emoji",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -49,6 +49,17 @@
       },
       {
         "ordinal": 4,
+        "name": "group_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "group_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "start_time",
         "type_info": "Int8",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "end_time",
         "type_info": "Int8",
         "origin": {
@@ -74,7 +85,8 @@
       "Left": [
         "Uuid",
         "Int8",
-        "Int8"
+        "Int8",
+        "UuidArray"
       ]
     },
     "nullable": [
@@ -83,8 +95,9 @@
       false,
       false,
       false,
+      false,
       true
     ]
   },
-  "hash": "aaaaea2bde4cee99a4151c8cd55d8921c17749ec98de4c4f84353e5119af2847"
+  "hash": "b99f8a791191da38c34458d0456a6705ee7e1f6104b5df2c3d1d53bf12c0c72b"
 }

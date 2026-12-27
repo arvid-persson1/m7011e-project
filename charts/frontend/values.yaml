@@ -32,6 +32,7 @@ ingress:
     - { path: /api/start, service: activity-service }
     - { path: /api/stop, service: activity-service }
     - { path: /api/active, service: activity-service }
+    - { path: /api/current, service: activity-service }
     - { path: /docs/activity-service, service: activity-service }
 
 auth:

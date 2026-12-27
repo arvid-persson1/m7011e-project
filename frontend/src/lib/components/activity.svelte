@@ -1,14 +1,11 @@
 <script lang="ts">
-    import { getGroupInfo, getUserInfo, type UserInfo } from "#lib/fetcher.ts";
+    import { getGroupInfo, getUserInfo, type TaskInfo, type UserInfo } from "#lib/fetcher.ts";
     import { onMount } from "svelte";
     import Userpic from "./userpic.svelte";
     import { formatTime } from "#lib/util.ts";
     export type Activity = {
-        user: string,
-        task_group: string,
-        task_name: string,
-        task_color: string,
-        task_emojie: string,
+        user_id: string,
+        task: TaskInfo,
         start: number,
         end: number|null
     }
@@ -19,20 +16,20 @@
 
     onMount(async () => {
         totalTime = (activity.end ? activity.end : Math.floor(Date.now()/1000))-activity.start;
-        userinfo = await getUserInfo(activity.user); 
-        group_name = (await getGroupInfo(activity.task_group)).name;
+        userinfo = await getUserInfo(activity.user_id); 
+        group_name = (await getGroupInfo(activity.task.group_id)).name;
         
     });
 
 </script>
-<div class="activity" style="background-color: #{activity.task_color};">
+<div class="activity" style="background-color: #{activity.task.color};">
     <div class="container">
         <span class="user med">{userinfo?.username}</span>
         <span class="group">{group_name}</span>
-        <span class="task big">{activity.task_name}</span>
+        <span class="task big">{activity.task.name}</span>
         <div class="profile">
             {#if userinfo}
-            <Userpic pfpurl={userinfo.pfp} statusemojie={activity.end == null ? activity.task_emojie : undefined} username={userinfo?.username}/>
+            <Userpic pfpurl={userinfo.pfp} statusemojie={activity.end == null ? activity.task.emoji : undefined} username={userinfo?.username}/>
             {/if}
         </div>
         <span class="time">{formatTime(totalTime)}</span>

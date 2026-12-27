@@ -21,7 +21,7 @@
                 <button class="task" onclick={startActivity.bind(window,task.id)}>
                     <div class="contents">
                         <span class="name">{task.name}</span>
-                        {#await getGroupInfo(task.group)}
+                        {#await getGroupInfo(task.group_id)}
                             <span>...</span>
                         {:then groupInfo}
                             <span>{groupInfo.name}</span> 

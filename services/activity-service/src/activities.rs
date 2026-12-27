@@ -4,7 +4,7 @@ use {
     crate::{
         claims::Claims,
         error::Error,
-        tasks::{get_task_group, parse_emoji},
+        tasks::{TaskResponse, get_task_group},
         users::UserService,
     },
     auth::Authenticated,
@@ -61,15 +61,9 @@ fn resolve_window(start: Option<i64>, end: Option<i64>) -> Result<(i64, i64), Er
 #[derive(Serialize, JsonSchema)]
 pub(crate) struct LatestActivityResponse {
     /// The user ID.
-    user: Uuid,
-    /// The group ID owning the task.
-    task_group: Uuid,
-    /// The task name.
-    task_name: String,
-    /// The 6-character hex color of the task.
-    task_color: String,
-    /// The single-character emoji of the task.
-    task_emoji: char,
+    user_id: Uuid,
+    /// The task being tracked.
+    task: TaskResponse,
     /// Activity start timestamp (Unix epoch seconds).
     start: i64,
     /// Activity end timestamp (Unix epoch seconds), if finished.
@@ -90,10 +84,11 @@ pub(crate) async fn latest(
 ) -> Result<Json<Vec<LatestActivityResponse>>, Error> {
     struct ActivityRow {
         user_id: Uuid,
-        task_group: Uuid,
-        task_name: String,
-        task_color: String,
-        task_emoji: String,
+        id: Uuid,
+        name: String,
+        color: String,
+        emoji: String,
+        group_id: Uuid,
         start_time: i64,
         end_time: Option<i64>,
     }
@@ -102,11 +97,8 @@ pub(crate) async fn latest(
 
     let row_to_res = |row: ActivityRow| {
         Ok(LatestActivityResponse {
-            user: row.user_id,
-            task_group: row.task_group,
-            task_name: row.task_name,
-            task_color: row.task_color,
-            task_emoji: parse_emoji(&row.task_emoji)?,
+            user_id: row.user_id,
+            task: TaskResponse::new(row.id, row.name, row.color, &row.emoji, row.group_id)?,
             start: row.start_time,
             end: row.end_time,
         })
@@ -129,12 +121,8 @@ pub(crate) async fn latest(
 /// Activity item returned by timeline endpoints.
 #[derive(Serialize, JsonSchema)]
 pub(crate) struct TimelineActivityResponse {
-    /// The task name.
-    task_name: String,
-    /// The 6-character hex color of the task.
-    task_color: String,
-    /// The single-character emoji of the task.
-    task_emoji: char,
+    /// The task being tracked.
+    task: TaskResponse,
     /// Activity start timestamp (Unix epoch seconds).
     start: i64,
     /// Activity end timestamp (Unix epoch seconds), if finished.
@@ -162,9 +150,11 @@ pub(crate) async fn group_timeline(
 ) -> Result<Json<BTreeMap<Uuid, Vec<TimelineActivityResponse>>>, Error> {
     struct ActivityRow {
         user_id: Uuid,
-        task_name: String,
-        task_color: String,
-        task_emoji: String,
+        id: Uuid,
+        name: String,
+        color: String,
+        emoji: String,
+        group_id: Uuid,
         start_time: i64,
         end_time: Option<i64>,
     }
@@ -188,9 +178,7 @@ pub(crate) async fn group_timeline(
             .entry(row.user_id)
             .or_default()
             .push(TimelineActivityResponse {
-                task_name: row.task_name,
-                task_color: row.task_color,
-                task_emoji: parse_emoji(&row.task_emoji)?,
+                task: TaskResponse::new(row.id, row.name, row.color, &row.emoji, row.group_id)?,
                 start: row.start_time,
                 end: row.end_time,
             });
@@ -199,7 +187,7 @@ pub(crate) async fn group_timeline(
     Ok(Json(timelines))
 }
 
-/// Get the activities of `user` (defaulting to the caller) overlapping `[start, end]`.
+/// Get the activities of `user_id` (defaulting to the caller) overlapping `[start, end]`.
 ///
 /// The window defaults to the last 24 hours. When viewing another user, only activities in groups shared with them are
 /// included.
@@ -207,12 +195,12 @@ pub(crate) async fn group_timeline(
 /// # Errors
 ///
 /// - [`BadRequest`](Error::BadRequest) if `start > end`.
-/// - [`Forbidden`](Error::Forbidden) if the caller cannot see `user`.
+/// - [`Forbidden`](Error::Forbidden) if the caller cannot see `user_id`.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
 #[openapi]
-#[get("/api/timeline?<user>&<start>&<end>")]
+#[get("/api/timeline?<user_id>&<start>&<end>")]
 pub(crate) async fn user_timeline(
-    user: Option<Uuid>,
+    user_id: Option<Uuid>,
     start: Option<i64>,
     end: Option<i64>,
     caller: Authenticated<Claims>,
@@ -220,9 +208,11 @@ pub(crate) async fn user_timeline(
     pool: &State<PgPool>,
 ) -> Result<Json<Vec<TimelineActivityResponse>>, Error> {
     struct ActivityRow {
-        task_name: String,
-        task_color: String,
-        task_emoji: String,
+        id: Uuid,
+        name: String,
+        color: String,
+        emoji: String,
+        group_id: Uuid,
         start_time: i64,
         end_time: Option<i64>,
     }
@@ -230,7 +220,7 @@ pub(crate) async fn user_timeline(
     let (start, end) = resolve_window(start, end)?;
 
     let caller = caller.claims.user_id();
-    let target = user.unwrap_or(caller);
+    let target = user_id.unwrap_or(caller);
     let visible_groups = if target == caller {
         None
     } else {
@@ -240,9 +230,7 @@ pub(crate) async fn user_timeline(
 
     let row_to_res = |row: ActivityRow| {
         Ok(TimelineActivityResponse {
-            task_name: row.task_name,
-            task_color: row.task_color,
-            task_emoji: parse_emoji(&row.task_emoji)?,
+            task: TaskResponse::new(row.id, row.name, row.color, &row.emoji, row.group_id)?,
             start: row.start_time,
             end: row.end_time,
         })
@@ -261,6 +249,54 @@ pub(crate) async fn user_timeline(
     .into_iter()
     .map(row_to_res)
     .collect::<Result<_, _>>()
+    .map(Json)
+}
+
+/// Response type of [`current`].
+#[derive(Serialize, JsonSchema)]
+pub(crate) struct CurrentActivityResponse {
+    /// The task being tracked.
+    task: TaskResponse,
+    /// Activity start timestamp (Unix epoch seconds).
+    start: i64,
+}
+
+/// Get the user's current activity, or `null` if they have none.
+///
+/// # Errors
+///
+/// - [`Internal`](Error::Internal) for possible unspecified reasons.
+#[openapi]
+#[get("/api/current")]
+pub(crate) async fn current(
+    user: Authenticated<Claims>,
+    pool: &State<PgPool>,
+) -> Result<Json<Option<CurrentActivityResponse>>, Error> {
+    struct ActivityRow {
+        id: Uuid,
+        name: String,
+        color: String,
+        emoji: String,
+        group_id: Uuid,
+        start_time: i64,
+    }
+
+    let row_to_res = |row: ActivityRow| {
+        Ok(CurrentActivityResponse {
+            task: TaskResponse::new(row.id, row.name, row.color, &row.emoji, row.group_id)?,
+            start: row.start_time,
+        })
+    };
+
+    query_file_as!(
+        ActivityRow,
+        "queries/activities/current.sql",
+        user.claims.user_id(),
+    )
+    .fetch_optional(&**pool)
+    .await?
+    .map(row_to_res)
+    .transpose()
     .map(Json)
 }
 

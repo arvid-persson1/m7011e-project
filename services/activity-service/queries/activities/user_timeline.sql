@@ -1,7 +1,9 @@
 SELECT
-    t.name AS task_name,
-    t.color AS task_color,
-    t.emoji AS task_emoji,
+    t.id,
+    t.name,
+    t.color,
+    t.emoji,
+    t.group_id,
     a.start_time,
     a.end_time
 FROM activities a

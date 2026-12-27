@@ -90,6 +90,7 @@ async fn rocket() -> _ {
                 latest,
                 group_timeline,
                 user_timeline,
+                current,
                 start_activity,
                 stop_activity,
                 group_active,

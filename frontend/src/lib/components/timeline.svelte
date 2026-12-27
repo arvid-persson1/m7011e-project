@@ -4,12 +4,10 @@
 
     import { onMount } from "svelte";
     import User from "./user.svelte";
-    import { getGroupTimeline, getUserInfo } from "#lib/fetcher.ts";
+    import { getGroupTimeline, getUserInfo, type TaskInfo } from "#lib/fetcher.ts";
     import {Modal, Trigger, Content} from "sv-popup";
     type Activity = {
-        task_name: string,
-        task_color: string,
-        task_emojie: string,
+        task: TaskInfo,
         start: number,
         end: number|null,
     } 
@@ -32,7 +30,7 @@
         }
         for(let activity of timelineData[id]) {
             if (activity.end == null) {
-                return activity.task_emojie;
+                return activity.task.emoji;
             }
         }
         return undefined;
@@ -140,12 +138,12 @@
                     {#each entry[1] as activity}
                         <Modal basic>
                             <Content>
-                                <h2>{activity.task_emojie} {activity.task_name}</h2>
+                                <h2>{activity.task.emoji} {activity.task.name}</h2>
                                 <p>More info here...</p>
                             </Content>
                             <Trigger>
-                                <div class="activity" style="left: {clamp100(getTimePercentage(activity.start))}%; background-color: #{activity.task_color}; width: {((activity.end ? activity.end : now) - Math.max(activity.start,from))/totalTime * 100}%;" title="{activity.task_name}">
-                                    <span class="taskemojie">{activity.task_emojie}</span>
+                                <div class="activity" style="left: {clamp100(getTimePercentage(activity.start))}%; background-color: #{activity.task.color}; width: {((activity.end ? activity.end : now) - Math.max(activity.start,from))/totalTime * 100}%;" title="{activity.task.name}">
+                                    <span class="taskemojie">{activity.task.emoji}</span>
                                 </div>
                             </Trigger>
                         </Modal>

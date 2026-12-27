@@ -19,8 +19,8 @@ export type TaskInfo = {
     id: string,
     name: string,
     color: string,
-    emojie: string,
-    group: string
+    emoji: string,
+    group_id: string
 }
 
 
@@ -36,9 +36,10 @@ const testGroupData:{[key: string]: GroupInfo} = {
 }
 
 const testTaskData:{[key: string]: TaskInfo} = {
-    "a412": {id: "a412", name:"Gaming", color:"88ddff", emojie:"🕹️", group:"91a2"},
-    "e17b": {id: "e17b", name:"Baking", color:"aaeebb", emojie:"🍪", group:"91a2"},
-    "fa42": {id: "fa42", name:"League", color:"dd88ff", emojie:"🕹️", group:"2163"},
+    "a412": {id: "a412", name:"Gaming", color:"88ddff", emoji:"🕹️", group_id:"91a2"},
+    "e17b": {id: "e17b", name:"Baking", color:"aaeebb", emoji:"🍪", group_id:"91a2"},
+    "5d0c": {id: "5d0c", name:"Study", color:"ffdd11", emoji:"📖", group_id:"91a2"},
+    "fa42": {id: "fa42", name:"League", color:"dd88ff", emoji:"🕹️", group_id:"2163"},
 }
 
 export async function getUserInfo(uuid:string) {
@@ -56,9 +57,9 @@ export async function getGroups(): Promise<Array<GroupInfo>> {
 export async function getLatestActivities(): Promise<Array<Activity>> {
     return apiFetch("/latest");
     /*return [
-        {user: "f105", task_group: "2163", task_name: "League", task_color: "dd88ff", task_emojie: "🕹️", start: Math.floor(Date.now()/100000)*100-2000, end: null},
-        {user: "f105", task_group: "91a2", task_name: "Gaming", task_color: "88ddff", task_emojie: "🕹️", start: 1796193600, end: 1796213600},
-        {user: "53ba", task_group: "91a2", task_name: "Baking", task_color: "aaeebb", task_emojie: "🍪", start: 1796279000, end: 1796285000},
+        {user_id: "f105", task: testTaskData["fa42"], start: Math.floor(Date.now()/100000)*100-2000, end: null},
+        {user_id: "f105", task: testTaskData["a412"], start: 1796193600, end: 1796213600},
+        {user_id: "53ba", task: testTaskData["e17b"], start: 1796279000, end: 1796285000},
     ]*/
 }
 
@@ -79,16 +80,16 @@ export async function getGroupTimeline(group:string) {
     let baseTime = dayStamp.getTime()/1000; // Used to make the dummy data always be based around current hour
     return {
         "ea65": [
-            {task_name: "Study", task_color: "ffdd11",task_emojie: "📖", start: baseTime-15.3*3600, end: baseTime-13*3600},
-            {task_name: "Gaming", task_color: "88ddff",task_emojie: "🕹️", start: baseTime-21.7*3600, end: baseTime-20*3600},
+            {task: testTaskData["5d0c"], start: baseTime-15.3*3600, end: baseTime-13*3600},
+            {task: testTaskData["a412"], start: baseTime-21.7*3600, end: baseTime-20*3600},
         ],
         "f105":[
-            {task_name: "Gaming", task_color: "88ddff",task_emojie: "🕹️", start: baseTime-5.3*3600, end: baseTime-2*3600},
-            {task_name: "Gaming", task_color: "88ddff",task_emojie: "🕹️", start: baseTime-1*3600, end: null},
+            {task: testTaskData["a412"], start: baseTime-5.3*3600, end: baseTime-2*3600},
+            {task: testTaskData["a412"], start: baseTime-1*3600, end: null},
         ],
         "53ba": [
-            {task_name: "Baking", task_color: "aaeebb",task_emojie: "🍪", start:  baseTime-1.3*3600, end:  baseTime-0.3*3600},
-            {task_name: "Baking", task_color: "aaeebb",task_emojie: "🍪", start: baseTime-11.3*3600, end: baseTime-8.1*3600},
+            {task: testTaskData["e17b"], start:  baseTime-1.3*3600, end:  baseTime-0.3*3600},
+            {task: testTaskData["e17b"], start: baseTime-11.3*3600, end: baseTime-8.1*3600},
         ]
     }
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT\n    a.user_id,\n    t.group_id AS task_group,\n    t.name AS task_name,\n    t.color AS task_color,\n    t.emoji AS task_emoji,\n    a.start_time,\n    a.end_time\nFROM activities a\nJOIN tasks t ON t.id = a.task_id\nWHERE t.group_id = ANY($1)\nORDER BY a.start_time DESC\nLIMIT $2\n",
+  "query": "SELECT\n    a.user_id,\n    t.id,\n    t.name,\n    t.color,\n    t.emoji,\n    t.group_id,\n    a.start_time,\n    a.end_time\nFROM activities a\nJOIN tasks t ON t.id = a.task_id\nWHERE t.group_id = ANY($1)\nORDER BY a.start_time DESC\nLIMIT $2\n",
   "describe": {
     "columns": [
       {
@@ -16,18 +16,18 @@
       },
       {
         "ordinal": 1,
-        "name": "task_group",
+        "name": "id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
             "table": "tasks",
-            "name": "group_id"
+            "name": "id"
           }
         }
       },
       {
         "ordinal": 2,
-        "name": "task_name",
+        "name": "name",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -38,7 +38,7 @@
       },
       {
         "ordinal": 3,
-        "name": "task_color",
+        "name": "color",
         "type_info": "Varchar",
         "origin": {
           "Table": {
@@ -49,7 +49,7 @@
       },
       {
         "ordinal": 4,
-        "name": "task_emoji",
+        "name": "emoji",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -60,6 +60,17 @@
       },
       {
         "ordinal": 5,
+        "name": "group_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "group_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
         "name": "start_time",
         "type_info": "Int8",
         "origin": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "end_time",
         "type_info": "Int8",
         "origin": {
@@ -94,8 +105,9 @@
       false,
       false,
       false,
+      false,
       true
     ]
   },
-  "hash": "39ac729d98321ef670881fef3b276e07e87fc595d541c1f12140a63b5ff901ea"
+  "hash": "360540f1ff3c5a29427cb7220a2463dfd01134ff43ba083400445eabafd3c71d"
 }

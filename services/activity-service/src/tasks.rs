@@ -24,7 +24,7 @@ const HEX_COLOR_LENGTH: usize = 6;
 /// # Errors
 ///
 /// - [`Internal`](Error::Internal) if `raw` does not contain exactly one character.
-pub(crate) fn parse_emoji(raw: &str) -> Result<char, Error> {
+fn parse_emoji(raw: &str) -> Result<char, Error> {
     let mut chars = raw.chars();
     match (chars.next(), chars.next()) {
         (Some(emoji), None) => Ok(emoji),
@@ -57,19 +57,34 @@ pub(crate) struct TaskResponse {
     /// The single-character emoji of the task.
     emoji: char,
     /// The group ID owning the task.
-    group: Uuid,
+    group_id: Uuid,
 }
 
-/// Get all tasks belonging to `groups`, given as `?groups=id1&groups=id2`.
+impl TaskResponse {
+    /// Construct a response from a task's database columns.
+    ///
+    /// # Errors
+    ///
+    /// - [`Internal`](Error::Internal) if `emoji` does not contain exactly one character.
+    pub(crate) fn new(
+        id: Uuid,
+        name: String,
+        color: String,
+        emoji: &str,
+        group_id: Uuid,
+    ) -> Result<Self, Error> {
+        parse_emoji(emoji).map(|emoji| Self { id, name, color, emoji, group_id })
+    }
+}
+
+/// Get all tasks in all groups the user is a member of.
 ///
 /// # Errors
 ///
-/// - [`Forbidden`](Error::Forbidden) if the user isn't a member of every group.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
 #[openapi]
-#[get("/api/tasks?<groups>")]
+#[get("/api/tasks")]
 pub(crate) async fn list_tasks(
-    groups: Vec<Uuid>,
     _user: Authenticated<Claims>,
     users: UserService<'_>,
     pool: &State<PgPool>,
@@ -82,22 +97,13 @@ pub(crate) async fn list_tasks(
         group_id: Uuid,
     }
 
-    let member_of = users.groups().await?;
-    if !groups.iter().all(|group_id| member_of.contains(group_id)) {
-        return Err(Error::forbidden());
-    }
+    let group_ids = users.groups().await?;
 
     let row_to_res = |TaskRow { id, name, color, emoji, group_id }| {
-        Ok(TaskResponse {
-            id,
-            name,
-            color,
-            emoji: parse_emoji(&emoji)?,
-            group: group_id,
-        })
+        TaskResponse::new(id, name, color, &emoji, group_id)
     };
 
-    query_file_as!(TaskRow, "queries/tasks/list.sql", &groups)
+    query_file_as!(TaskRow, "queries/tasks/list.sql", &group_ids)
         .fetch_all(&**pool)
         .await?
         .into_iter()
@@ -116,7 +122,7 @@ pub(crate) struct TaskCreate {
     /// The single-character emoji of the task.
     emoji: char,
     /// The group ID owning the task.
-    group: Uuid,
+    group_id: Uuid,
 }
 
 /// Create a task in a group.
@@ -135,7 +141,7 @@ pub(crate) async fn create_task(
     users: UserService<'_>,
     pool: &State<PgPool>,
 ) -> Result<Json<TaskResponse>, Error> {
-    let Json(TaskCreate { name, color, emoji, group }) = body;
+    let Json(TaskCreate { name, color, emoji, group_id }) = body;
 
     let name = name.trim();
     if name.is_empty() || name.len() > MAX_TASK_NAME_LENGTH {
@@ -147,11 +153,11 @@ pub(crate) async fn create_task(
     }
     let color = color.to_ascii_lowercase();
 
-    users.ensure_member(group).await?;
+    users.ensure_member(group_id).await?;
 
     let id = query_file_scalar!(
         "queries/tasks/create.sql",
-        group,
+        group_id,
         name,
         color,
         emoji.to_string(),
@@ -164,7 +170,7 @@ pub(crate) async fn create_task(
         name: name.to_owned(),
         color,
         emoji,
-        group,
+        group_id,
     }))
 }
 
