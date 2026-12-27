@@ -28,7 +28,7 @@ pub(crate) async fn create_invite(
     pool: &State<PgPool>,
 ) -> Result<Json<Uuid>, Error> {
     ensure_user(pool, &user.claims).await?;
-    let role = get_role(pool, group_id, user.claims.user_id()).await?;
+    let role = get_role(pool, user.claims.user_id(), group_id).await?;
     if !role.can_invite() {
         return Err(Error::forbidden());
     }

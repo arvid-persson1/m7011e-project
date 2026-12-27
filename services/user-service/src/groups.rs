@@ -290,7 +290,7 @@ pub(crate) async fn update_group(
 ) -> Result<Status, Error> {
     ensure_user(pool, &user.claims).await?;
 
-    let role = get_role(pool, group_id, user.claims.user_id()).await?;
+    let role = get_role(pool, user.claims.user_id(), group_id).await?;
     if !role.can_change_group_info() {
         return Err(Error::forbidden());
     }
@@ -323,7 +323,7 @@ pub(crate) async fn set_group_image(
     ensure_user(pool, &user.claims).await?;
     ensure_group_image_size(body.len())?;
 
-    let role = get_role(pool, group_id, user.claims.user_id()).await?;
+    let role = get_role(pool, user.claims.user_id(), group_id).await?;
     if !role.can_change_group_info() {
         return Err(Error::forbidden());
     }
@@ -434,8 +434,8 @@ pub(crate) async fn remove_member(
 ) -> Result<Status, Error> {
     ensure_user(pool, &user.claims).await?;
     if user_id != user.claims.user_id() {
-        let role = get_role(pool, group_id, user.claims.user_id()).await?;
-        if !role.can_kick() || role <= get_role(pool, group_id, user_id).await? {
+        let role = get_role(pool, user.claims.user_id(), group_id).await?;
+        if !role.can_kick() || role <= get_role(pool, user_id, group_id).await? {
             return Err(Error::forbidden());
         }
     }
