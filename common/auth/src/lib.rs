@@ -31,6 +31,9 @@
 //! }
 //! ```
 
+#[cfg(test)]
+mod tests;
+
 #[cfg(feature = "openapi")]
 use rocket_okapi::{
     OpenApiError,
@@ -49,8 +52,13 @@ use {
         http::Status,
         request::{FromRequest, Outcome, Request},
         serde::Deserialize,
+        tokio::time::timeout,
     },
+    std::time::Duration,
 };
+
+/// How long validating a token may take, since it can involve fetching keys from the provider.
+const VALIDATION_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Construct a validator, fetching the initial key set.
 ///
@@ -90,6 +98,8 @@ pub enum AuthError {
     InvalidHeaderFormat,
     /// Validation failed because of an issue with the JWT.
     ValidationFailed(JwtError),
+    /// The provider's keys were needed, but it did not respond in time.
+    ProviderTimeout,
 }
 
 #[async_trait]
@@ -113,9 +123,12 @@ where
             return Outcome::Error((Status::Unauthorized, AuthError::InvalidHeaderFormat));
         };
 
-        match validator.validate(token).await {
-            Ok(claims) => Outcome::Success(Self { claims }),
-            Err(err) => Outcome::Error((Status::Unauthorized, AuthError::ValidationFailed(err))),
+        match timeout(VALIDATION_TIMEOUT, validator.validate(token)).await {
+            Ok(Ok(claims)) => Outcome::Success(Self { claims }),
+            Ok(Err(err)) => {
+                Outcome::Error((Status::Unauthorized, AuthError::ValidationFailed(err)))
+            },
+            Err(_) => Outcome::Error((Status::ServiceUnavailable, AuthError::ProviderTimeout)),
         }
     }
 }
@@ -156,6 +169,7 @@ where
         let responses = map!(
             "401".into() => object("Authentication failed: missing, malformed, or invalid token."),
             "500".into() => object("Internal server error."),
+            "503".into() => object("The OIDC provider did not respond in time."),
         );
 
         Ok(Responses { responses, ..Default::default() })
