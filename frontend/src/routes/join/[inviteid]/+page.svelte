@@ -3,7 +3,6 @@
     import { authClient} from "#lib/client.ts";
     import { goto } from "$app/navigation";
     import { HOST_URL } from "$app/env/public";
-    import Errormsg from "#lib/components/errormsg.svelte";
     import Signinbutton from "#lib/components/signinbutton.svelte";
     import Header from "#lib/components/header.svelte";
     import Callstatus from "#lib/components/callstatus.svelte";
@@ -21,8 +20,9 @@
 <Header></Header>
 {#if $session.data && data.inviteDescription}
     <h1>You've been invited to join {data.inviteDescription.group_name}</h1>
+    {@const username = $session.data.user.name}
     {#snippet accept()}
-    <button onclick={acceptInvite}>Accept as {$session.data.user.name}</button>
+    <button onclick={acceptInvite}>Accept as {username}</button>
     {/snippet}
     
     <Callstatus loadingMessage="Joining group..." promise={acceptPromise} successMessage="Group joined!" content={accept}></Callstatus>

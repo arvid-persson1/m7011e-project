@@ -14,7 +14,7 @@
         let name = (document.getElementById("name") as HTMLInputElement).value;
         createGroupPromise = apiCall<string>("/group/", Method.POST, name).then((id:string) => {
             goto("/group/"+id);
-        })
+        }) as Promise<string>;
     }
 </script>
 <svelte:head>
