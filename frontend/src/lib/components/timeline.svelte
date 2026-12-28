@@ -142,7 +142,7 @@
                         <Modal basic>
                             <Content>
                                 <h2>{activity.task.emoji} {activity.task.name}</h2>
-                                <p>{user.username} did this from {toDateString(activity.start)} to {toDateString(activity.end)}</p>
+                                <p>{user.username} did this from {toDateString(activity.start)} to {activity.end ? toDateString(activity.end) : "now"}</p>
                             </Content>
                             <Trigger>
                                 <div class="activity" style="left: {clamp100(getTimePercentage(activity.start))}%; background-color: #{activity.task.color}; width: {((activity.end ? activity.end : now) - Math.max(activity.start,from))/totalTime * 100}%;" title="{activity.task.name}">

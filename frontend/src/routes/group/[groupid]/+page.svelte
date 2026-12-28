@@ -46,7 +46,7 @@
 <main>
 <h1>{data.groupInfo.name}</h1>
 <h2>Timeline</h2>
-<Timeline groupID={data.groupID} from={Date.now()/1000 - 3600*24} to={Date.now()/1000+3600} />
+<Timeline groupID={data.groupID} from={Date.now()/1000 - 3600*24} to={Date.now()/1000+3600} members={data.memberTable} />
 <div class="actions">
     <Modal basic>
         <Content>

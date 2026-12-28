@@ -2,21 +2,22 @@
     import Activity from "#lib/components/activity.svelte";
     import Header from "#lib/components/header.svelte";
     import { Modal, Content, Trigger} from "sv-popup";
-    import { getLatestActivities } from "#lib/fetcher.ts";
+    import { getLatestActivities, type ActivityInfo } from "#lib/fetcher.ts";
     import Newactivityform from "../lib/components/newactivityform.svelte";
     import { formatTime } from "#lib/util.ts";
     import { onMount } from "svelte";
     import {authClient} from "#lib/client.ts";
-    import { apiCall, Method } from "#lib/api.ts";
+    import { apiCall, apiFetch, Method } from "#lib/api.ts";
+    import { assertApiAccess } from "#lib/api.ts";
     const session = authClient.useSession();
-    let doingTask = $state("");
+    let doingTask = $state<ActivityInfo|null>(null);
     let time = $state(0);
 
     $effect(() => {
         if (!doingTask) {
             return; // No activity active -> no timer
         }
-        time = 0; // reset, TODO: fetch from api
+        time = Math.floor((Date.now()/1000) - doingTask.start); // reset, TODO: fetch from api
 
         const interval = setInterval(() => {
             time += 1;
@@ -28,19 +29,21 @@
         }
     })
 
-    onMount(() => {
-        if (doingTask) {
-            setInterval(() => {time+=1;},1000);
-        }
+    onMount(async () => {
+        assertApiAccess();
+        doingTask = await apiFetch("/current");
     })
 
-    function activityStarted(id:string) {
-        doingTask = id;
+    async function activityStarted(id:string) {
+        doingTask = await apiFetch("/current");
     }
     
     function stopActivity() {
-        apiCall("/stop/"+doingTask,Method.POST).then(() => {
-            doingTask = "";
+        if (!doingTask) {
+            return;
+        }
+        apiCall("/stop",Method.POST).then(() => {
+            doingTask = null;
         })
     }
 </script>
@@ -90,6 +93,9 @@
                 {#each activities as activity}
                     <Activity activity = {activity}/>
                 {/each}
+                {#if activities.length == 0}
+                    No recent activities to show
+                {/if}
             </div>
         {/await}
     {:else}
