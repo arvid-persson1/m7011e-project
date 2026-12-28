@@ -1,25 +1,21 @@
 <script lang="ts">
     import Group from "#lib/components/group.svelte";
     import Header from "#lib/components/header.svelte";
-    import { createGroup, getGroups, type GroupInfo } from "#lib/fetcher.ts";
+    import { getGroups, type GroupInfo } from "#lib/fetcher.ts";
     import { Content, Modal, Trigger } from "sv-popup";
     import {goto} from "$app/navigation";
-    import { onMount } from "svelte";
+    import Callstatus from "#lib/components/callstatus.svelte";
+    import { apiCall, Method } from "#lib/api.ts";
 
-    let groupPromise = $state<Promise<Array<GroupInfo>>>();
-
+    let createGroupPromise = $state<null|Promise<string>>();
+    
     function groupFormSubmitted(event:SubmitEvent) {
         event.preventDefault(); // Stop form from redirecting
         let name = (document.getElementById("name") as HTMLInputElement).value;
-
-        createGroup(name).then((id) => {
+        createGroupPromise = apiCall<string>("/group/", Method.POST, name).then((id:string) => {
             goto("/group/"+id);
         })
     }
-
-    onMount(() => {
-        groupPromise = getGroups();
-    })
 </script>
 <svelte:head>
     <title>Your Groups | Timetracker</title> 
@@ -28,7 +24,7 @@
 <main>
     <h1>Your Groups</h1>
     <div class="groups">
-        {#await groupPromise}
+        {#await getGroups()}
             <p>Loading...</p>
         {:then groups} 
             {#each groups as group}
@@ -39,14 +35,18 @@
     <Modal basic>
         <Content>
             <div>
-                <form action="" onsubmit={groupFormSubmitted}>
-                    <h2>Create new group</h2>
-                    <div>
-                        <label for="name">Name of group</label>
-                        <input type="text" name="name" id="name">
-                    </div>
-                    <button>Submit</button>
-                </form>
+                {#snippet groupForm()}
+                    <form action="" onsubmit={groupFormSubmitted}>
+                        
+                        <h2>Create new group</h2>
+                        <div>
+                            <label for="name">Name of group</label>
+                            <input type="text" name="name" id="name">
+                        </div>
+                        <button>Submit</button>
+                    </form>
+                {/snippet}
+                <Callstatus promise={createGroupPromise} successMessage="Group created!" content={groupForm} loadingMessage="Creating group..."></Callstatus>
             </div>
         </Content>
         <Trigger>

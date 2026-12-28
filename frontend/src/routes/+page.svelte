@@ -58,18 +58,14 @@
                         <div class="pulse" style="background-color: #ee8888;"></div>
                         <div class="pulse pulse2" style="background-color: #ee8888;"></div>
                     </div>
-                    <p class="progress">Doing something for {formatTime(time)}.</p>
-                    <button onclick={stopActivity} class="redbutton">Stop</button>
-                    <!--{#await getTaskInfo(doingTask)}
-                        <p class="progress">... for ... minutes</p>
-                    {:then taskInfo} 
-                        <div class="centercontainer">
-                            <div class="pulse" style="background-color: #{taskInfo.color};"></div>
-                            <div class="pulse pulse2" style="background-color: #{taskInfo.color};"></div>
-                        </div>
-                        <p class="progress">{taskInfo.name} for {formatTime(time)}.</p>
-                        <button onclick={stopActivity} class="redbutton">Stop {taskInfo.name}</button>
-                    {/await}--> <!--Waiting for more endpoints-->
+                    
+                    <div class="centercontainer">
+                        <div class="pulse" style="background-color: #{doingTask.task.color};"></div>
+                        <div class="pulse pulse2" style="background-color: #{doingTask.task.color};"></div>
+                    </div>
+                    <p class="progress">{doingTask.task.name} for {formatTime(time)}.</p>
+                    <button onclick={stopActivity} class="redbutton">Stop {doingTask.task.name}</button>
+                    
                 </div>
                 
             </div>

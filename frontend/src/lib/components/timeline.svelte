@@ -4,27 +4,17 @@
 
     import { onMount } from "svelte";
     import User from "./user.svelte";
-    import { getGroupTimeline, getUserInfo, type TaskInfo } from "#lib/fetcher.ts";
+    import { getGroupTimeline, getUserInfo, type TimelineInfo, type UserInfo } from "#lib/fetcher.ts";
     import {Modal, Trigger, Content} from "sv-popup";
-    type Activity = {
-        task: TaskInfo,
-        start: number,
-        end: number|null,
-    } 
+    import type { MemberTable } from "../../routes/group/[groupid]/+page.server";
 
-    type Member = {
-        user_id: string,
-        username: string,
-        pfp: string,
-        role: string
-    }
 
-    let {groupID, from, to} : {groupID:string, from:number, to:number} = $props()
+    let {groupID, from, to, members} : {groupID:string, from:number, to:number, members:MemberTable} = $props()
 
     let totalTime:number = $derived(to-from);
     let now:number = $state(0);
 
-    function getUserStatus(timelineData:{[key: string]: Array<Activity>}, id:string) {
+    function getUserStatus(timelineData:TimelineInfo, id:string) {
         if (!(id in timelineData)) {
             throw Error("User not found");
         }
@@ -90,6 +80,22 @@
         return times;
     }
 
+    function toDateString(timestamp:number) {
+        return new Date(timestamp*1000).toISOString();
+    }
+
+    function addEmptyUsers(timeline:TimelineInfo) {
+        // Add an empty activity list to users
+        // whose id is not in time line so they
+        // will still be shown
+        for (let userid in members) {
+            if (!(userid in timeline)) {
+                timeline[userid] = [];
+            }
+        }
+        return timeline;
+    }
+
     onMount(()=>{
         show_period(from,to);
     })
@@ -126,20 +132,17 @@
         {#await getGroupTimeline(groupID)}
             <p>Loading...</p>
         {:then timelineData} 
-            {#each Object.entries(timelineData) as entry}
+            {#each Object.entries(addEmptyUsers(timelineData)) as entry}
+                {@const user = members[entry[0]]}
                 <div class="user">
-                    {#await getUserInfo(entry[0])}
-                        <p>Loading...</p>
-                    {:then userInfo} 
-                        <User username={userInfo.username} pfpurl={userInfo.pfp} statusemojie={getUserStatus(timelineData,entry[0])}/>
-                    {/await}
+                    <User username={user.username} pfpurl={user.pfp_url} statusemojie={getUserStatus(timelineData,entry[0])}/>
                 </div>
                 <div class="linecontainer">
                     {#each entry[1] as activity}
                         <Modal basic>
                             <Content>
                                 <h2>{activity.task.emoji} {activity.task.name}</h2>
-                                <p>More info here...</p>
+                                <p>{user.username} did this from {toDateString(activity.start)} to {toDateString(activity.end)}</p>
                             </Content>
                             <Trigger>
                                 <div class="activity" style="left: {clamp100(getTimePercentage(activity.start))}%; background-color: #{activity.task.color}; width: {((activity.end ? activity.end : now) - Math.max(activity.start,from))/totalTime * 100}%;" title="{activity.task.name}">
@@ -186,6 +189,7 @@
     .activity {
         border-radius: 5px;
         z-index: 1;
+        overflow: hidden;
     }
 
     .nowcontainer {
@@ -233,6 +237,7 @@
         color: white;
         padding: 5px;
         border-radius: 5px;
+        width: max-content;
     }
     .day {
         background-color: var(--lightgray);

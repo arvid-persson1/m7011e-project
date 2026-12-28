@@ -5,22 +5,34 @@
     import { Modal, Content, Trigger } from "sv-popup";
     import { HOST_URL } from "$app/env/public";
     import Errormsg from "#lib/components/errormsg.svelte";
+    import Callstatus from "#lib/components/callstatus.svelte";
     let { data } = $props();
-    let inviteError = $state<string>("");
+    let creatingInvite = $state<Promise<any>>();
     let inviteLink = $state<string>("");
     let inviteButtonText = $state<string>("Copy link");
+    let creatingTask = $state<Promise<any>>();
+
     function createNewTask(event:SubmitEvent) {
         event.preventDefault(); // Stop form from redirecting
-        // TODO: send API calls
+        const formData = new FormData(event.target as HTMLFormElement);
+
+        // General dict type
+        const body:{[key:string]:string} = {
+            group_id: data.groupID
+        };
+        // Add the name, color and emoji fields from the form
+        for (let field of formData) {
+            const [key, value] = field;
+            body[key] = value as string;
+        }
+        body.color = body.color.replace("#",""); // api expects color code without #
+        creatingTask = apiCall(`/task`,Method.POST,JSON.stringify(body))
     }
 
     async function createInvite() {
-        inviteError = ""
         inviteButtonText = "Copy link"
-        apiCall(`/group/${data.groupID}/invite`,Method.POST).then((id) => {
+        creatingInvite = apiCall(`/group/${data.groupID}/invite`,Method.POST).then((id) => {
             inviteLink = HOST_URL + "/join/" + id;
-        }).catch((err) => {
-            inviteError = err;
         });
     }
 
@@ -38,14 +50,17 @@
 <div class="actions">
     <Modal basic>
         <Content>
-            {#if inviteLink}
-                <h2>Invite created!</h2>
-                <p>{inviteLink}</p>
-                <button onclick={copyInvite}>{inviteButtonText}</button>
-            {:else}
-                <h2>Creating invite...</h2>
-            {/if}
-            <Errormsg msg={inviteError}></Errormsg>
+            {#await creatingInvite}
+                <p>Creating invite...</p>
+            {:then inviteid}
+                {#if inviteLink}
+                    <h2>Invite created!</h2>
+                    <p>{inviteLink}</p>
+                    <button onclick={copyInvite}>{inviteButtonText}</button>
+                {/if}
+            {:catch err}
+                <Errormsg msg={err}></Errormsg>
+            {/await}
         </Content>
         <Trigger>
             <button onclick={createInvite}>Invite</button>
@@ -54,22 +69,27 @@
 
     <Modal basic>
         <Content>
-            <form action="" onsubmit={createNewTask}>
-                <h2>Create new task</h2>
-                <div>
-                    <label for="text">Name of task</label>
-                    <input type="text" name="name" id="name">
-                </div>
-                <div>
-                    <label for="color">Task color</label>
-                    <input type="color" name="color" id="color">
-                </div>
-                <div>
-                    <label for="emojie">Task emojie</label>
-                    <input type="text" name="emojie" id="emojie" maxlength="1">
-                </div>
-                <button>Create</button>
-            </form>
+            {#snippet taskForm()}
+                <form action="" onsubmit={createNewTask}>
+                    <h2>Create new task</h2>
+                    <div>
+                        <label for="text">Name of task</label>
+                        <input type="text" name="name" id="name">
+                    </div>
+                    <div>
+                        <label for="color">Task color</label>
+                        <input type="color" name="color" id="color">
+                    </div>
+                    <div>
+                        <label for="emojie">Task emojie</label>
+                        <!--Emojies are two chars wide-->
+                        <input type="text" name="emoji" id="emoji" maxlength="2">
+                    </div>
+                    <button>Create</button>
+                </form>
+            {/snippet}
+
+            <Callstatus promise={creatingTask} loadingMessage="Creating task..." successMessage="Task created!" content={taskForm}></Callstatus>
             
         </Content>
         <Trigger>

@@ -23,6 +23,16 @@ export type TaskInfo = {
     group_id: string
 }
 
+export type ActivityInfo = {
+    task: TaskInfo,
+    start: number,
+    end: number | undefined | null
+}
+
+export type TimelineInfo = {
+    [key: string]: Array<ActivityInfo>
+}
+
 
 const testUserData:{[key: string]: UserInfo} = {
     "ea65": {username: "James", pfp: "/testpfp/person.png"},
@@ -43,7 +53,7 @@ const testTaskData:{[key: string]: TaskInfo} = {
 }
 
 export async function getUserInfo(uuid:string) {
-    return testUserData[uuid];
+    return apiFetch("/user/"+uuid) as Promise<UserInfo>;
 }
 
 export async function getGroupInfo(uuid:string) {
@@ -67,12 +77,7 @@ export async function getTasks(): Promise<Array<TaskInfo>> {
     return apiFetch("/tasks")
 }
 
-export async function createGroup(name:string) {
-    const newId = await apiCall("/group/", Method.POST, name)
-    return newId;
-}
-
-export async function getGroupTimeline(group:string) {
+function createDummyTimeline() {
     let dayStamp = new Date();
     dayStamp.setMinutes(0);
     dayStamp.setSeconds(0);
@@ -92,4 +97,8 @@ export async function getGroupTimeline(group:string) {
             {task: testTaskData["e17b"], start: baseTime-11.3*3600, end: baseTime-8.1*3600},
         ]
     }
+}
+
+export async function getGroupTimeline(group:string) {
+    return apiFetch<TimelineInfo>("/timeline/"+group)
 }
