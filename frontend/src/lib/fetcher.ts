@@ -1,38 +1,8 @@
-import type { Activity } from "./components/activity.svelte";
-import { apiFetch, apiCall, Method } from "./api";
+import { apiFetch } from "./api";
+import type { UserInfo, GroupInfo, TaskInfo } from "./apitypes";
 
-// Class acts as a layer between method calls and api requests
-// Used to implement dummy values in order to test without api
-
-export type UserInfo = {
-    username: string,
-    pfp: string,
-}
-
-export type GroupInfo = {
-    id: string,
-    name: string,
-    image: string
-}
-
-export type TaskInfo = {
-    id: string,
-    name: string,
-    color: string,
-    emoji: string,
-    group_id: string
-}
-
-export type ActivityInfo = {
-    task: TaskInfo,
-    start: number,
-    end: number | undefined | null
-}
-
-export type TimelineInfo = {
-    [key: string]: Array<ActivityInfo>
-}
-
+// This files should be mostly seen as legacy code from when there were dummy values
+// Components should use the apiFetch method in api.ts directly
 
 const testUserData:{[key: string]: UserInfo} = {
     "ea65": {username: "James", pfp: "/testpfp/person.png"},
@@ -60,19 +30,6 @@ export async function getGroupInfo(uuid:string) {
     return apiFetch<{name: string,image: string}>("/group/"+uuid);
 }
 
-export async function getGroups(): Promise<Array<GroupInfo>> {
-    return apiFetch("/groups");
-}
-
-export async function getLatestActivities(): Promise<Array<Activity>> {
-    return apiFetch("/latest");
-    /*return [
-        {user_id: "f105", task: testTaskData["fa42"], start: Math.floor(Date.now()/100000)*100-2000, end: null},
-        {user_id: "f105", task: testTaskData["a412"], start: 1796193600, end: 1796213600},
-        {user_id: "53ba", task: testTaskData["e17b"], start: 1796279000, end: 1796285000},
-    ]*/
-}
-
 export async function getTasks(): Promise<Array<TaskInfo>> {
     return apiFetch("/tasks")
 }
@@ -97,8 +54,4 @@ function createDummyTimeline() {
             {task: testTaskData["e17b"], start: baseTime-11.3*3600, end: baseTime-8.1*3600},
         ]
     }
-}
-
-export async function getGroupTimeline(group:string) {
-    return apiFetch<TimelineInfo>("/timeline/"+group)
 }

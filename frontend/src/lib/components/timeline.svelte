@@ -4,15 +4,30 @@
 
     import { onMount } from "svelte";
     import User from "./user.svelte";
-    import { getGroupTimeline, getUserInfo, type TimelineInfo, type UserInfo } from "#lib/fetcher.ts";
+    import { type TimelineActivityInfo, type TimelineInfo } from "#lib/apitypes.ts";
     import {Modal, Trigger, Content} from "sv-popup";
     import type { MemberTable } from "../../routes/group/[groupid]/+page.server";
+    import { apiFetch } from "#lib/api.ts";
 
 
     let {groupID, from, to, members} : {groupID:string, from:number, to:number, members:MemberTable} = $props()
 
     let totalTime:number = $derived(to-from);
     let now:number = $state(0);
+
+    let timelinePromise = $state<Promise<TimelineInfo>>();
+    let timelineData = $state<TimelineInfo|null>();;
+
+    const ZOOM_LEVELS = [
+        {label:"3 hours", seconds:3600*3},
+        {label:"12 hours", seconds:3600*12},
+        {label:"1 day", seconds:3600*24},
+        {label:"2 days", seconds:3600*24*2},
+        {label:"3 days", seconds:3600*24*3},
+        {label:"1 week", seconds:3600*24*7},
+    ]
+
+    let zoomLevel = $state(2);
 
     function getUserStatus(timelineData:TimelineInfo, id:string) {
         if (!(id in timelineData)) {
@@ -31,11 +46,14 @@
         return Date.now()/1000;
     }
 
-    function show_period(start:number,end:number) {
-        from = start;
+    function showPeriod(start:number,end:number) {
+        from = Math.floor(start);
         now = getNow();
-        to = end;
-        
+        to = Math.floor(end);
+        timelinePromise = apiFetch<TimelineInfo>("/timeline/"+groupID+"?start="+start+"&end="+to);
+        timelinePromise.then((result:TimelineInfo) => {
+            timelineData = addEmptyUsers(result);
+        });
     }
 
     function getTimePercentage(time:number) {
@@ -64,6 +82,22 @@
         return times;
     }
 
+    function moveTimeline(seconds:number) {
+        const newTo = Math.min(to+seconds,Date.now()/1000+3600) // Max 1 hour in the future
+        const moved = newTo-to;
+        const newFrom = from+moved;
+        showPeriod(newFrom,newTo);
+    }
+
+    function zoomTimeline(step:number) {
+        const nextLevel = zoomLevel+step;
+        if (nextLevel < 0 || nextLevel >= ZOOM_LEVELS.length) {
+            return;
+        }
+        zoomLevel = nextLevel;
+        showPeriod(to-ZOOM_LEVELS[zoomLevel].seconds ,to)
+    }
+
     function getTickTimes() {
         let end = new Date(to*1000);
         // Round down to nearest hour
@@ -81,7 +115,7 @@
     }
 
     function toDateString(timestamp:number) {
-        return new Date(timestamp*1000).toISOString();
+        return new Date(timestamp*1000).toLocaleTimeString();
     }
 
     function addEmptyUsers(timeline:TimelineInfo) {
@@ -96,8 +130,30 @@
         return timeline;
     }
 
+    function getSortedUserEntries(timelineData:TimelineInfo) {
+        // This is used so the order of users in the list doesn't swap
+        // seemingly randomly when changing the time window
+        const entries = Object.entries(timelineData);
+        type Entry = {
+            0: string,
+            1: Array<TimelineActivityInfo>
+        }
+        entries.sort((a:Entry,b:Entry) => {
+            const nameA = members[a[0]].username;
+            const nameB = members[b[0]].username;
+            if (nameA < nameB) {
+                return -1;
+            }
+            if (nameA > nameB) {
+                return 1;
+            }
+            return 0;
+        })
+        return entries;
+    }
+
     onMount(()=>{
-        show_period(from,to);
+        showPeriod(from,to);
     })
 
 </script>
@@ -123,38 +179,58 @@
             {#each getTickTimes() as time}
                 <div class="tick" style="left: {getTimePercentage(time.time)}%">
                     <span>
-                        <span>{String(time.hour).padStart(2,'0')}</span><span class="minute">:00</span>
+                        {#if to-from < 3600*24*4 || time.hour % 6 == 0}
+                        {#if to-from < 3600*24*3 || time.hour % 3 == 0}
+                        <span>{String(time.hour).padStart(2,'0')}</span>{#if to-from < 3600*26}<span class="minute">:00</span>{/if}
+                        {/if}
+                        {/if}
                     </span>
                     <div class="vline"></div>
                 </div>
             {/each}
         </div>
-        {#await getGroupTimeline(groupID)}
-            <p>Loading...</p>
-        {:then timelineData} 
-            {#each Object.entries(addEmptyUsers(timelineData)) as entry}
-                {@const user = members[entry[0]]}
-                <div class="user">
-                    <User username={user.username} pfpurl={user.pfp_url} statusemojie={getUserStatus(timelineData,entry[0])}/>
-                </div>
-                <div class="linecontainer">
-                    {#each entry[1] as activity}
-                        <Modal basic>
-                            <Content>
-                                <h2>{activity.task.emoji} {activity.task.name}</h2>
-                                <p>{user.username} did this from {toDateString(activity.start)} to {activity.end ? toDateString(activity.end) : "now"}</p>
-                            </Content>
-                            <Trigger>
-                                <div class="activity" style="left: {clamp100(getTimePercentage(activity.start))}%; background-color: #{activity.task.color}; width: {((activity.end ? activity.end : now) - Math.max(activity.start,from))/totalTime * 100}%;" title="{activity.task.name}">
-                                    <span class="taskemojie">{activity.task.emoji}</span>
-                                </div>
-                            </Trigger>
-                        </Modal>
-                    {/each}
-                    <div class="line"></div>
-                </div>
-            {/each}
-        {/await}
+        {#if timelinePromise}
+            {#if timelineData}
+                {#each getSortedUserEntries(timelineData) as entry}
+                    {@const user = members[entry[0]]}
+                    <div class="user">
+                        <User username={user.username} pfpurl={user.pfp_url} statusemojie={getUserStatus(timelineData,entry[0])}/>
+                    </div>
+                    <div class="linecontainer">
+                        {#each entry[1] as activity}
+                            <Modal basic>
+                                <Content>
+                                    <h2>{activity.task.emoji} {activity.task.name}</h2>
+                                    {#if activity.end}
+                                        <p>{user.username} did this from {toDateString(activity.start)} to {toDateString(activity.end)}</p>
+                                    {:else}
+                                        <p>{user.username} started doing this {toDateString(activity.start)}</p>
+                                    {/if}
+                                </Content>
+                                <Trigger>
+                                    <div class="activity" style="left: {clamp100(getTimePercentage(activity.start))}%; background-color: #{activity.task.color}; width: {((activity.end ? activity.end : now) - Math.max(activity.start,from))/totalTime * 100}%;" title="{activity.task.name}">
+                                        <span class="taskemojie">{activity.task.emoji}</span>
+                                    </div>
+                                </Trigger>
+                            </Modal>
+                        {/each}
+                        <div class="line"></div>
+                    </div>
+                {/each}
+                
+            {:else} 
+                <p>Loading...</p>
+            {/if}
+        {/if}
+    </div>
+    <div class="buttons">
+        <button onclick={() => {moveTimeline(-ZOOM_LEVELS[zoomLevel].seconds/2)}}>&lt;</button>
+        <button onclick={() => {moveTimeline(ZOOM_LEVELS[zoomLevel].seconds/2)}} disabled={to > Date.now()/1000+3000}>&gt;</button>
+        <div class="timespan">
+            <button onclick={() => {zoomTimeline(1)}} disabled={zoomLevel == ZOOM_LEVELS.length-1}>-</button>
+            <span class="timelabel">{ZOOM_LEVELS[zoomLevel].label}</span>
+            <button onclick={() => {zoomTimeline(-1)}} disabled={zoomLevel == 0}>+</button>
+        </div>
     </div>
 </div>
 
@@ -175,6 +251,30 @@
         text-align: right;
         color: var(--darkgray);
     }
+    .buttons button {
+        padding: var(--padding-s);
+        width: 1.7em;
+    }
+    .buttons, .timespan {
+        display: flex;
+        justify-content: end;
+        gap: var(--padding-s);
+    }
+
+    .timespan {
+        margin-left: var(--padding-l);
+    }
+
+    .timelabel {
+        padding-top: 3px;
+        width: 8ch;
+        text-align: center;
+    }
+
+    .buttons {
+        margin-top: var(--padding-m);
+    }
+
     .user {
         display: flex;
         flex-direction: row-reverse;

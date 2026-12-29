@@ -3,14 +3,13 @@ import { error, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 type InviteInfo = {
-    Description?: {
-        group_id: string,
-        group_name: string,
-        group_image_url: string,
-        inviter_username: string,
-        inviter_pfp_url: string,
-    }
-} | "AlreadyMember";
+    group_id: string,
+    group_name: string,
+    group_image_url: string,
+    inviter_username: string,
+    inviter_pfp_url: string,
+    is_member: boolean
+};
 
 export const load: PageServerLoad = async({ request, fetch, params}) => {
     const inviteID = params.inviteid;
@@ -19,9 +18,5 @@ export const load: PageServerLoad = async({ request, fetch, params}) => {
     if (!inviteInfo) {
         error(404);
     }
-    if (inviteInfo == "AlreadyMember") {
-        error(409, "Already member of group");
-    }
-    const inviteDescription = inviteInfo.Description; 
-    return {inviteID, inviteDescription }
+    return {inviteID, inviteInfo }
 }

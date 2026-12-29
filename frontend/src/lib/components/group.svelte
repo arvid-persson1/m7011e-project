@@ -1,6 +1,6 @@
 <script lang="ts">
     // A group as seen in the group list
-    import type { GroupInfo } from "#lib/fetcher.ts";
+        import type { GroupInfo } from "#lib/apitypes.ts";
     import Profilepic from "./profilepic.svelte";
 
     let {groupInfo}: {groupInfo:GroupInfo} = $props()

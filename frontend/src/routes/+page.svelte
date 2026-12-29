@@ -1,8 +1,7 @@
 <script lang="ts">
     import Activity from "#lib/components/activity.svelte";
-    import Header from "#lib/components/header.svelte";
     import { Modal, Content, Trigger} from "sv-popup";
-    import { getLatestActivities, type ActivityInfo } from "#lib/fetcher.ts";
+    import { type ActivityInfo } from "#lib/apitypes.ts";
     import Newactivityform from "../lib/components/newactivityform.svelte";
     import { formatTime } from "#lib/util.ts";
     import { onMount } from "svelte";
@@ -10,7 +9,7 @@
     import { apiCall, apiFetch, Method } from "#lib/api.ts";
     import { assertApiAccess } from "#lib/api.ts";
     const session = authClient.useSession();
-    let doingTask = $state<ActivityInfo|null>(null);
+    let doingTask = $state<ActivityInfo | null>(null);
     let time = $state(0);
 
     $effect(() => {
@@ -30,7 +29,7 @@
     })
 
     onMount(async () => {
-        assertApiAccess();
+        await assertApiAccess();
         doingTask = await apiFetch("/current");
     })
 
@@ -38,6 +37,10 @@
         doingTask = await apiFetch("/current");
     }
     
+    export async function getLatestActivities(): Promise<Array<ActivityInfo>> {
+        return apiFetch<Array<ActivityInfo>>("/latest");
+    }
+
     function stopActivity() {
         if (!doingTask) {
             return;
@@ -50,7 +53,6 @@
 <svelte:head>
     <title>Timetracker</title> 
 </svelte:head>
-<Header/>
 <main>
     {#if $session.data}
         {#if doingTask}
