@@ -122,10 +122,12 @@ pub(crate) async fn describe_invite(
 /// Error code for Postgres `unique_violation`.
 const UNIQUE_VIOLATION_ERROR_CODE: &str = "23505";
 
-/// Use `invite_id`.
+/// Use `invite_id` to join the group as the active user.
 ///
 /// # Errors
 ///
+/// - [`NotFound`](Error::NotFound) if the invite doesn't exist or has already been used.
+/// - [`Conflict`](Error::Conflict) if the user is already a member of the group.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
 #[openapi]
 #[post("/api/invite/<invite_id>")]
