@@ -3,7 +3,7 @@
 use {
     rocket::{
         Responder, error,
-        response::status::{BadRequest, Forbidden, NotFound},
+        response::status::{BadRequest, Conflict, Forbidden, NotFound},
         serde::json::Json,
     },
     rocket_okapi::{
@@ -27,6 +27,8 @@ pub(crate) enum Error {
     Forbidden(Forbidden<()>),
     /// Malformed request (HTTP 400).
     BadRequest(BadRequest<Json<String>>),
+    /// Conflict (HTTP 409).
+    Conflict(Conflict<()>),
     /// Body size above allowed limit (HTTP 413).
     #[response(status = 413)]
     PayloadTooLarge(()),
@@ -52,6 +54,11 @@ impl Error {
     /// Shorthand to construct a [`Forbidden`](Self::Forbidden).
     pub(crate) const fn forbidden() -> Self {
         Self::Forbidden(Forbidden(()))
+    }
+
+    /// Shorthand to construct a [`Conflict`](Self::Conflict).
+    pub(crate) const fn conflict() -> Self {
+        Self::Conflict(Conflict(()))
     }
 
     /// Shorthand to construct a [`PayloadTooLarge`](Self::PayloadTooLarge).

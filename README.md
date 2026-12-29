@@ -60,7 +60,7 @@ OIDC is the protocol used for all operations and tokens are JWT's.
 
 All microservices are Rust servers built on the Rocket web framework. Rocket sanitizes user inputs by default, protecting against XSS vulnerabilities. All replicas of any given service talk to a shared PostgreSQL database, with SQLx as the database driver, conforming to the "database-per-service" pattern.
 
-Services communicate between each other and the frontend using HTTPS. They all expose CRUD REST APis, with proper usage of HTTP methods and status codes. JSON is the state transfer format. They include OpenAPI documentation and serve Swagger UI.
+Services communicate between each other and the frontend using HTTPS. They all expose CRUD REST APis, with proper usage of HTTP methods and status codes. JSON is the state transfer format. They include OpenAPI documentation and serve Swagger UI. CORS is configured for all services.
 
 SQLx handles database migrations declaratively in Git, and embeds hashes of each files in the binary to never rerun old steps. It checks all queries the service can perform (syntax and type correctness) at compile time, the results of which are also stored in Git to be used offline, appropriate for the builders. Naturally, prepared statements are used to avoid SQL injection vulnerabilities.
 
