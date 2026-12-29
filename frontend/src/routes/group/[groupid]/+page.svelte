@@ -42,7 +42,6 @@
     }
 
 </script>
-<Header/>
 <main>
 <h1>{data.groupInfo.name}</h1>
 <h2>Timeline</h2>

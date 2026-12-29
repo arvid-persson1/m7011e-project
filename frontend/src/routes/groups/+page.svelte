@@ -1,26 +1,30 @@
 <script lang="ts">
     import Group from "#lib/components/group.svelte";
-    import Header from "#lib/components/header.svelte";
-    import { getGroups, type GroupInfo } from "#lib/fetcher.ts";
+    import { type GroupInfo } from "#lib/apitypes.ts";
     import { Content, Modal, Trigger } from "sv-popup";
     import {goto} from "$app/navigation";
     import Callstatus from "#lib/components/callstatus.svelte";
-    import { apiCall, Method } from "#lib/api.ts";
+    import { apiCall, apiFetch, Method } from "#lib/api.ts";
 
     let createGroupPromise = $state<null|Promise<string>>();
     
+    async function getGroups() {
+        return await apiFetch<Array<GroupInfo>>("/groups");
+    }
+
     function groupFormSubmitted(event:SubmitEvent) {
         event.preventDefault(); // Stop form from redirecting
         let name = (document.getElementById("name") as HTMLInputElement).value;
-        createGroupPromise = apiCall<string>("/group/", Method.POST, name).then((id:string) => {
+        createGroupPromise = apiCall<string>("/group/", Method.POST, name);
+        createGroupPromise.then((id:string) => {
             goto("/group/"+id);
-        }) as Promise<string>;
+        });
     }
 </script>
 <svelte:head>
     <title>Your Groups | Timetracker</title> 
 </svelte:head>
-<Header/>
+
 <main>
     <h1>Your Groups</h1>
     <div class="groups">

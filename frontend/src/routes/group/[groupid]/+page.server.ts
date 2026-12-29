@@ -1,4 +1,4 @@
-import { type GroupInfo } from '#lib/fetcher.js';
+import { type GroupInfo } from "#lib/apitypes.ts";
 import { serverApiFetch } from '#lib/server/serverapi.js';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';

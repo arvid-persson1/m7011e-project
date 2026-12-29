@@ -1,15 +1,11 @@
 <script lang="ts">
-    import { getGroupInfo, getUserInfo, type TaskInfo, type UserInfo } from "#lib/fetcher.ts";
+    import { getGroupInfo, getUserInfo } from "#lib/fetcher.ts";
+    import { type ActivityInfo, type UserInfo } from "#lib/apitypes.ts";
     import { onMount } from "svelte";
     import Userpic from "./userpic.svelte";
     import { formatTime } from "#lib/util.ts";
-    export type Activity = {
-        user_id: string,
-        task: TaskInfo,
-        start: number,
-        end: number|null
-    }
-    let {activity}:{activity:Activity} = $props();
+    
+    let {activity}:{activity:ActivityInfo} = $props();
     let userinfo:UserInfo|undefined = $state();
     let group_name = $state();
     let time = $state(0);
