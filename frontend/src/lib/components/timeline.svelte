@@ -261,6 +261,10 @@
         gap: var(--padding-s);
     }
 
+    .timespan {
+        margin-left: var(--padding-l);
+    }
+
     .timelabel {
         padding-top: 3px;
         width: 8ch;
