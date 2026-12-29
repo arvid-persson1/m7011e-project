@@ -5,7 +5,7 @@ fullnameOverride: ""
 
 image:
   repository: ghcr.io/arvid-persson1/activity-service
-  tag: sha-bb6675e6f981d6b667b718030b8044a3382f5500
+  tag: sha-579907759ceb27ad6e628455fa349ca20fe16a1d
   pullPolicy: IfNotPresent
 
 service:
