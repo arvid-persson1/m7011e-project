@@ -1,5 +1,6 @@
 <script lang="ts">
 	import favicon from '#lib/assets/favicon.svg';
+    import Header from '#lib/components/header.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -58,6 +59,14 @@
 			font-family: "Zen Kaku Gothic New", sans-serif;
 			background-color: var(--lightgray);
 		}
+		button:disabled {
+			color: var(--gray);
+		}
+
+		button:disabled:hover {
+			background-color: var(--lightgray);
+		}
+
 		.redbutton {
 			background-color: var(--red);
 			color: white;
@@ -73,5 +82,5 @@
 	}
 
 </style>
-
+<Header></Header>
 {@render children()}

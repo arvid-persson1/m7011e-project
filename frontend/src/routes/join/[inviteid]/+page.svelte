@@ -17,7 +17,6 @@
         })
     }
 </script>
-<Header></Header>
 {#if $session.data && data.inviteDescription}
     <h1>You've been invited to join {data.inviteDescription.group_name}</h1>
     {@const username = $session.data.user.name}
