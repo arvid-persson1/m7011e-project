@@ -46,22 +46,17 @@ pub(crate) async fn create_invite(
 
 /// Response type of [`describe_invite`].
 #[derive(Serialize, JsonSchema)]
-pub(crate) enum InviteResponse {
-    /// A preview of the group.
-    Description {
-        /// ID of the group.
-        group_id: Uuid,
-        /// The name of the group.
-        group_name: String,
-        /// URL to the group's image, if any.
-        group_image_url: Option<String>,
-        /// The inviter's username.
-        inviter_username: String,
-        /// URL to the inviter's profile picture, if any.
-        inviter_pfp_url: Option<String>,
-    },
-    /// The user is already a member of the group. This should result in a redirect.
-    AlreadyMember,
+pub(crate) struct InviteResponse {
+    /// ID of the group.
+    group_id: Uuid,
+    /// The name of the group.
+    group_name: String,
+    /// URL to the group's image, if any.
+    group_image_url: Option<String>,
+    /// The inviter's username.
+    inviter_username: String,
+    /// URL to the inviter's profile picture, if any.
+    inviter_pfp_url: Option<String>,
 }
 
 /// Describe `invite_id`.
@@ -84,6 +79,8 @@ pub(crate) async fn describe_invite(
         inviter_id: Uuid,
         inviter_username: String,
         has_pfp: bool,
+        // TODO: Remove field.
+        #[expect(dead_code, reason = "TODO")]
         is_member: bool,
     }
 
@@ -96,20 +93,16 @@ pub(crate) async fn describe_invite(
                           inviter_id,
                           inviter_username,
                           has_pfp,
-                          is_member,
+                          is_member: _,
                       }| {
-        if is_member {
-            InviteResponse::AlreadyMember
-        } else {
-            InviteResponse::Description {
-                group_id,
-                group_name,
-                group_image_url: has_image
-                    .then(|| format!("{PUBLIC_BASE_URL}/api/group/{group_id}/image")),
-                inviter_username,
-                inviter_pfp_url: has_pfp
-                    .then(|| format!("{PUBLIC_BASE_URL}/api/user/{inviter_id}/pfp")),
-            }
+        InviteResponse {
+            group_id,
+            group_name,
+            group_image_url: has_image
+                .then(|| format!("{PUBLIC_BASE_URL}/api/group/{group_id}/image")),
+            inviter_username,
+            inviter_pfp_url: has_pfp
+                .then(|| format!("{PUBLIC_BASE_URL}/api/user/{inviter_id}/pfp")),
         }
     };
 
