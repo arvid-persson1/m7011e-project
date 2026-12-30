@@ -1,8 +1,12 @@
 // Helper function that formats seconds into -> x hours x minutes x seconds
 export function formatTime(seconds:number) {
+    let out = ""
+    if (seconds < 0) {
+        seconds = -seconds;
+        out = "-";
+    }
     let hours = Math.floor(seconds/3600);
     let minutes = Math.floor((seconds%3600) / 60);
-    let out = ""
     if (hours > 0) {
         out += hours + " hour" + (hours > 1 ? "s " : " ");
     }
@@ -10,7 +14,7 @@ export function formatTime(seconds:number) {
         out += minutes + " minute" + (minutes > 1 ? "s " : " ");
     } 
     if (hours == 0) {
-        out += seconds%60 + " second" + (seconds > 1 ? "s" : "");
+        out += Math.floor(seconds)%60 + " second" + (seconds > 1 ? "s" : "");
     }
     return out;
 }

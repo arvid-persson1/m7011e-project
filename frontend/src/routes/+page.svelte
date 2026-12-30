@@ -8,9 +8,13 @@
     import {authClient} from "#lib/client.ts";
     import { apiCall, apiFetch, Method } from "#lib/api.ts";
     import { assertApiAccess } from "#lib/api.ts";
+    
     const session = authClient.useSession();
+    let latestActivitiesPromise = $state<Promise<Array<ActivityInfo>>|null>(null);
     let doingTask = $state<ActivityInfo | null>(null);
     let time = $state(0);
+    let defaultStopTime = $state<string>("");
+    let selectedStopTime = $state<string>("");
 
     $effect(() => {
         if (!doingTask) {
@@ -31,23 +35,40 @@
     onMount(async () => {
         await assertApiAccess();
         doingTask = await apiFetch("/current");
+        latestActivitiesPromise = apiFetch<Array<ActivityInfo>>("/latest");
     })
 
     async function activityStarted(id:string) {
         doingTask = await apiFetch("/current");
-    }
-    
-    export async function getLatestActivities(): Promise<Array<ActivityInfo>> {
-        return apiFetch<Array<ActivityInfo>>("/latest");
+        if (doingTask) {
+            doingTask.start = Date.now()/1000; // This to ensure atleast initial sync.
+        }
     }
 
-    function stopActivity() {
+    function stopActivity(time:string|undefined=undefined) {
         if (!doingTask) {
             return;
         }
-        apiCall("/stop",Method.POST).then(() => {
+        const callback = () => {
             doingTask = null;
-        })
+        } 
+        if (time && time != defaultStopTime) {
+            const timestamp = Math.floor(new Date(time).getTime()/1000);
+            apiCall("/stop?since="+timestamp,Method.POST).then(callback)
+        } else {
+            apiCall("/stop",Method.POST).then(callback)
+        }
+        latestActivitiesPromise = apiFetch<Array<ActivityInfo>>("/latest"); // Update the activity list
+    }
+
+    function stopSubmit(e:SubmitEvent) {
+        e.preventDefault();
+        stopActivity(selectedStopTime);
+    }
+
+    function stopDialogueOpen() {
+        defaultStopTime = new Date().toLocaleString();
+        selectedStopTime = defaultStopTime;
     }
 </script>
 <svelte:head>
@@ -69,7 +90,31 @@
                         <div class="pulse pulse2" style="background-color: #{doingTask.task.color};"></div>
                     </div>
                     <p class="progress">{doingTask.task.name} for {formatTime(time)}.</p>
-                    <button onclick={stopActivity} class="redbutton">Stop {doingTask.task.name}</button>
+                    
+                    <Modal basic button={false}>
+                        <Content>
+                            <form action="" onsubmit={stopSubmit} class="stopform">
+                                <h2>When did you stop?</h2>
+                                <span>(Defaulting to the current time)</span>
+                                <input
+                                type="datetime-local"
+                                name="stoptime"
+                                id="stoptime"
+                                bind:value={selectedStopTime}
+                                min={new Date(doingTask.start*1000).toLocaleString()}
+                                max={defaultStopTime}
+                                step=1
+                                >
+                                <p>{doingTask.task.name} for {
+                                formatTime(Math.floor(new Date(selectedStopTime).getTime()/1000)-doingTask.start)
+                                }.</p>
+                                <button class="redbutton">Stop</button>
+                            </form>
+                        </Content>
+                        <Trigger>
+                            <button class="redbutton" onclick={stopDialogueOpen}>Stop {doingTask.task.name}</button>
+                        </Trigger>
+                    </Modal>
                     
                 </div>
                 
@@ -88,14 +133,14 @@
             </div>
         {/if}
         <h2>Latest activity</h2>
-        {#await getLatestActivities()}
+        {#await latestActivitiesPromise}
             <p>Loading...</p>
         {:then activities} 
             <div class="activities">
                 {#each activities as activity}
                     <Activity activity = {activity}/>
                 {/each}
-                {#if activities.length == 0}
+                {#if !activities || activities.length == 0}
                     No recent activities to show
                 {/if}
             </div>
@@ -174,6 +219,16 @@
         height: 400px;
         animation: pulse 5s ease-in-out infinite;
 
+    }
+    .stopform {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .stopform > button {
+        margin-top: var(--padding-m);
+        margin-bottom: var(--padding-l);
     }
 
     @keyframes pulse {
