@@ -119,9 +119,6 @@ pub(crate) async fn describe_invite(
     .map_err(Into::into)
 }
 
-/// Error code for Postgres `unique_violation`.
-const UNIQUE_VIOLATION_ERROR_CODE: &str = "23505";
-
 /// Use `invite_id` to join the group as the active user.
 ///
 /// # Errors
@@ -156,11 +153,7 @@ pub(crate) async fn use_invite(
             Err(Error::not_found())
         },
         // User is already a member.
-        Err(SqlxError::Database(err))
-            if err.code().as_deref() == Some(UNIQUE_VIOLATION_ERROR_CODE) =>
-        {
-            Err(Error::conflict())
-        },
+        Err(SqlxError::Database(err)) if err.is_unique_violation() => Err(Error::conflict()),
         Err(err) => Err(err.into()),
     }
 }
