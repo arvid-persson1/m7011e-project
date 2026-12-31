@@ -40,11 +40,25 @@ On each push—but only if CI passes—images are [built and deployed](https://g
 
 [Reusable Helm charts](charts/) are declared for common services, such as a PostgreSQL database. These charts are designed to be very explicit and highly flexibile, tying into the goal of declarative state in Git. [Application declarations](gitops/applications/) and [configuration](gitops/manifests/) includes the relevant charts.
 
-## Architectural overview and technical overview
+## Architectural and technical overview
 
-TODO: architectural diagram
+<details>
+  <summary>Click to show</summary>
+  
+  ### Context view
 
-TODO: section on ingress, if it's worth covering
+  ![Context view](media/context.svg)
+
+  ### Container view
+
+  ![Container view](media/containers.svg)
+  
+  ### Technical
+
+  ![Technical](media/technical.svg)
+</details>
+
+TODO: section on ingress, if it's worth covering. where to put?
 
 ### Frontend
 
@@ -64,7 +78,7 @@ Services communicate between each other and the frontend using HTTPS. They all e
 
 SQLx handles database migrations declaratively in Git, and embeds hashes of each files in the binary to never rerun old steps. It checks all queries the service can perform (syntax and type correctness) at compile time, the results of which are also stored in Git to be used offline, appropriate for the builders. Naturally, prepared statements are used to avoid SQL injection vulnerabilities.
 
-Services reside in a single "workspace", as defined by the Cargo package manager, allowing reuse of incremental builds, dependencies and unified version management.
+Services reside in a single _workspace_, as defined by the Cargo package manager, allowing reuse of incremental builds, dependencies and unified version management.
 
 A [small in-house authentication library](common/auth/)—also residing in the workspace—implements authentication logic used by services, requiring them to only annotate functions that should require authentication and allowing them to directly interact with claims such as `sub`. It is essentially a wrapper around a key discovery process and an automatically-refreshing cache. Note that the library specifically does _not_ implement security features itself: it only packages existing solutions into an easily-consumed format.
 
