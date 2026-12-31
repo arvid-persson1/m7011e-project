@@ -8,15 +8,19 @@
     import {Modal, Trigger, Content} from "sv-popup";
     import type { MemberTable } from "../../routes/group/[groupid]/+page.server";
     import { apiFetch } from "#lib/api.ts";
+    import { getGroupInfo } from "#lib/fetcher.ts";
 
+    type TimelineEndpoint = {groupID:string} | {userID:string};
 
-    let {groupID, from, to, members} : {groupID:string, from:number, to:number, members:MemberTable} = $props()
+    let {endpoint, from, to, members} : {endpoint:TimelineEndpoint, from:number, to:number, members:MemberTable} = $props()
 
     let totalTime:number = $derived(to-from);
     let now:number = $state(0);
 
     let timelinePromise = $state<Promise<TimelineInfo>>();
     let timelineData = $state<TimelineInfo|null>();;
+
+    let profileMode = $derived("userID" in endpoint);
 
     const ZOOM_LEVELS = [
         {label:"3 hours", seconds:3600*3},
@@ -42,7 +46,6 @@
     }
 
     function getNow() {
-        //return 1796240000;
         return Date.now()/1000;
     }
 
@@ -50,8 +53,20 @@
         from = Math.floor(start);
         now = getNow();
         to = Math.floor(end);
-        timelinePromise = apiFetch<TimelineInfo>("/timeline/"+groupID+"?start="+start+"&end="+to);
+        let fetchPath = ""
+        if ("groupID" in endpoint) {
+            fetchPath = "/timeline/"+endpoint.groupID+"?start="+start+"&end="+to;
+        } else if (profileMode) {
+            fetchPath = "/timeline?user_id="+endpoint.userID+"&start="+start+"&end="+to;
+        }
+        timelinePromise = apiFetch<TimelineInfo>(fetchPath);
         timelinePromise.then((result:TimelineInfo) => {
+            if ("userID" in endpoint) {
+                // Translate to the general form with userIDs in a object
+                const result2:TimelineInfo = {}
+                result2[endpoint.userID] = result as unknown as Array<TimelineActivityInfo>;
+                result = result2;
+            }
             timelineData = addEmptyUsers(result);
         });
     }
@@ -193,9 +208,20 @@
             {#if timelineData}
                 {#each getSortedUserEntries(timelineData) as entry}
                     {@const user = members[entry[0]]}
-                    <div class="user">
-                        <User username={user.username} pfpurl={user.pfp_url} statusemojie={getUserStatus(timelineData,entry[0])}/>
-                    </div>
+                    <Modal basic>
+                        <Content>
+                            <div class="rolediv">
+                                <h1>{user.username}</h1>
+                                <span>Role: {user.role}</span>
+                            </div>
+                            <a href={"/user/"+user.user_id}>View profile</a>
+                        </Content>
+                        <Trigger>
+                            <div class="user">
+                                <User username={user.username} pfpurl={user.pfp_url} statusemojie={getUserStatus(timelineData,entry[0])}/>
+                            </div>
+                        </Trigger>
+                    </Modal>
                     <div class="linecontainer">
                         {#each entry[1] as activity}
                             <Modal basic>
@@ -205,6 +231,11 @@
                                         <p>{user.username} did this from {toDateString(activity.start)} to {toDateString(activity.end)}</p>
                                     {:else}
                                         <p>{user.username} started doing this {toDateString(activity.start)}</p>
+                                    {/if}
+                                    {#if profileMode}
+                                        {#await getGroupInfo(activity.task.group_id) then groupInfo}
+                                            <p>Activity belonging to {groupInfo.name}.</p>
+                                        {/await}
                                     {/if}
                                 </Content>
                                 <Trigger>
@@ -260,7 +291,11 @@
         justify-content: end;
         gap: var(--padding-s);
     }
-
+    .rolediv {
+        display: flex;
+        gap: var(--padding-l);
+        align-items: center;
+    }
     .timespan {
         margin-left: var(--padding-l);
     }

@@ -11,18 +11,27 @@ export enum Method {
     PATCH = "PATCH",
 }
 
+let cachedToken = "";
+let cacheExpireTime:Date;
 async function getKeycloakAccessToken(): Promise<string> {
+    if (cachedToken && cacheExpireTime) {
+        if (Date.now() < cacheExpireTime.getTime()) {
+            return cachedToken;
+        }
+    }
     const { data, error } =
         await authClient.getAccessToken({
         useAccountCookie: true,
         });
-    
     if (error || !data?.accessToken) {
         throw new Error(
         error?.message ?? "Could not retrieve Keycloak access token"
         );
     }
-
+    cachedToken = data.accessToken;
+    if (data.accessTokenExpiresAt) {
+        cacheExpireTime = data.accessTokenExpiresAt;
+    }
     return data.accessToken;
 }
 
