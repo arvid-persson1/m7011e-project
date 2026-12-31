@@ -76,7 +76,7 @@ All microservices are Rust servers built on the Rocket web framework. Rocket san
 
 Services communicate between each other and the frontend using HTTPS. They all expose CRUD REST APis, with proper usage of HTTP methods and status codes. JSON is the state transfer format. They include OpenAPI documentation and serve Swagger UI. CORS is configured for all services.
 
-SQLx handles database migrations declaratively in Git, and embeds hashes of each files in the binary to never rerun old steps. It checks all queries the service can perform (syntax and type correctness) at compile time, the results of which are also stored in Git to be used offline, appropriate for the builders. Naturally, prepared statements are used to avoid SQL injection vulnerabilities.
+SQLx handles database migrations declaratively in Git, and embeds hashes of each file in the binary to never rerun old steps. It checks all queries the service can perform (syntax and type correctness) at compile time, the results of which are also stored in Git to be used offline, appropriate for the builders. Naturally, prepared statements are used to avoid SQL injection vulnerabilities.
 
 Services reside in a single _workspace_, as defined by the Cargo package manager, allowing reuse of incremental builds, dependencies and unified version management.
 
