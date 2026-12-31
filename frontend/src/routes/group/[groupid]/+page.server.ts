@@ -2,6 +2,7 @@ import { type GroupInfo } from "#lib/apitypes.ts";
 import { serverApiFetch } from '#lib/server/serverapi.js';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import { auth } from "#lib/auth.ts";
 
 export type MemberInfo = {
     user_id: string,
@@ -25,5 +26,15 @@ export const load: PageServerLoad = async({ request, fetch, params}) => {
     for (let member of members) {
         memberTable[member.user_id] = member;
     }
-    return {groupID, groupInfo, memberTable}
+    const user = await auth.api.accountInfo({
+        query: {
+            useAccountCookie: true,
+        },
+        headers: request.headers,
+    });
+    if (!user || !user.account.accountId) {
+        error(401);
+    }
+    const userID = user.account.accountId;
+    return {groupID, userID, groupInfo, memberTable}
 }

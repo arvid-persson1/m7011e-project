@@ -1,16 +1,18 @@
 <script lang="ts">
     import { apiCall, Method } from "#lib/api.js";
-    import Header from "#lib/components/header.svelte";
     import Timeline from "#lib/components/timeline.svelte";
     import { Modal, Content, Trigger } from "sv-popup";
     import { HOST_URL } from "$app/env/public";
     import Errormsg from "#lib/components/errormsg.svelte";
     import Callstatus from "#lib/components/callstatus.svelte";
+    import { onMount } from "svelte";
+    
     let { data } = $props();
     let creatingInvite = $state<Promise<any>>();
     let inviteLink = $state<string>("");
     let inviteButtonText = $state<string>("Copy link");
     let creatingTask = $state<Promise<any>>();
+    let myRole = $derived(data.memberTable[data.userID].role);
 
     function createNewTask(event:SubmitEvent) {
         event.preventDefault(); // Stop form from redirecting
@@ -42,10 +44,15 @@
     }
 
 </script>
+
+<svelte:head>
+    <title>{data.groupInfo.name} Timetracker</title>
+</svelte:head>
+
 <main>
 <h1>{data.groupInfo.name}</h1>
 <h2>Timeline</h2>
-<Timeline groupID={data.groupID} from={Date.now()/1000 - 3600*24} to={Date.now()/1000+3600} members={data.memberTable} />
+<Timeline endpoint={{groupID: data.groupID}} from={Date.now()/1000 - 3600*24} to={Date.now()/1000+3600} members={data.memberTable} />
 <div class="actions">
     <Modal basic>
         <Content>
@@ -62,7 +69,11 @@
             {/await}
         </Content>
         <Trigger>
-            <button onclick={createInvite}>Invite</button>
+            {#if myRole == "Admin"}
+                <button onclick={createInvite}>Invite</button>
+            {:else}    
+                <button onclick={createInvite} disabled title="You need to be an admin to create invites">Invite</button>
+            {/if}
         </Trigger>
     </Modal>
 
@@ -92,7 +103,11 @@
             
         </Content>
         <Trigger>
-            <button>New task</button>
+            {#if myRole == "Admin"}
+                <button onclick={createInvite}>New task</button>
+            {:else}    
+                <button onclick={createInvite} disabled title="You need to be an admin to create tasks">New task</button>
+            {/if}
         </Trigger>
     </Modal>
     <Modal basic>

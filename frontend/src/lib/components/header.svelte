@@ -14,7 +14,7 @@
         {/if}
         <div class="userdiv">
             {#if $session.data}
-                <a href="/user/julia" class="profile">{$session.data.user.name}</a>
+                <span class="profile">{$session.data.user.name}</span>
                 <button
                 onclick={async () => {
                   await authClient.signOut();

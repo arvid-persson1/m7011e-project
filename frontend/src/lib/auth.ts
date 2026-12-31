@@ -18,12 +18,21 @@ export const auth = betterAuth({
                     pkce: true,
                     redirectURI: HOST_URL.toString()+"/api/auth/callback/keycloak"
                 }
-                )
-            ]
-        }),
-        sveltekitCookies(getRequestEvent),
+            )
+        ]
+    }),
+    sveltekitCookies(getRequestEvent),
     ],
     baseURL: HOST_URL.toString(),
     secret: BETTER_AUTH_SECRET.toString(),
-    
+    account: {
+        storeAccountCookie: true,
+    },
+    session: {
+        cookieCache: {
+            enabled: true,
+            maxAge: 5 * 60,
+        }
+    },
+
 });
