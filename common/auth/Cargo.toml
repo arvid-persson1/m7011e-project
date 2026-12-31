@@ -7,7 +7,7 @@ repository.workspace = true
 
 [dependencies]
 async-oidc-jwt-validator = { version = "0.1.2", default-features = false }
-jsonwebtoken = { version = "=9.3.1", default-features = false }
+jsonwebtoken = { workspace = true }
 rocket = { workspace = true }
 rocket_okapi = { workspace = true, optional = true, features = ["uuid"] }
 

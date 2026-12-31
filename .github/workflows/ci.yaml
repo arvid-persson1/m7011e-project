@@ -13,6 +13,14 @@ env:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -35,6 +43,8 @@ jobs:
         run: cargo doc --no-deps --document-private-items --workspace --all-features --locked
 
       - name: Test
+        env:
+          DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
         run: |
           cargo test --workspace --all-targets --all-features --locked
           if cargo metadata --no-deps --format-version 1 | jq -e '[.packages[].targets[].kind[]] | any(. == "lib")' > /dev/null; then

@@ -22,6 +22,7 @@ rocket_cors = { version = "0.6.0" }
 rocket_okapi = { version = "0.9.0", default-features = false, features = ["swagger", "preserve_order"] }
 schemars = { version = "0.8" }
 tokio = { version = "1.54.1", default-features = false }
+jsonwebtoken = { version = "=9.3.1", default-features = false }
 
 [profile.dev]
 codegen-units = 256

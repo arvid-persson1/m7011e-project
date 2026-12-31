@@ -13,6 +13,8 @@ mod claims;
 mod error;
 mod health;
 mod tasks;
+#[cfg(test)]
+mod tests;
 mod users;
 
 use {

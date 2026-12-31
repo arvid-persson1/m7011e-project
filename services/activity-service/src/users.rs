@@ -10,7 +10,7 @@ use {
         Request, State, async_trait, error,
         http::Status,
         request::{FromRequest, Outcome},
-        serde::{Deserialize, json::from_slice, uuid::Uuid},
+        serde::{Deserialize, de::DeserializeOwned, json::from_slice, uuid::Uuid},
     },
     rocket_okapi::{
         r#gen::OpenApiGenerator,
@@ -120,6 +120,23 @@ impl UserService<'_> {
         }
     }
 
+    /// Perform a `GET` request like [`get`](Self::get) and parse the response as JSON.
+    ///
+    /// # Errors
+    ///
+    /// - [`Internal`](Error::Internal) if the response is malformed.
+    /// - Any error returned by [`get`](Self::get).
+    async fn get_json<T>(&self, path: &str) -> Result<T, Error>
+    where
+        T: DeserializeOwned,
+    {
+        let body = self.get(path).await?;
+        from_slice(&body).map_err(|err| {
+            error!("malformed response from user service: {err}");
+            Error::internal()
+        })
+    }
+
     /// Get the IDs of all groups the caller is a member of.
     ///
     /// # Errors
@@ -133,12 +150,7 @@ impl UserService<'_> {
             id: Uuid,
         }
 
-        let body = self.get("/api/groups").await?;
-        let groups: Vec<GroupEntry> = from_slice(&body).map_err(|err| {
-            error!("malformed response from user service: {err}");
-            Error::internal()
-        })?;
-
+        let groups: Vec<GroupEntry> = self.get_json("/api/groups").await?;
         Ok(groups.into_iter().map(|GroupEntry { id }| id).collect())
     }
 
@@ -152,6 +164,42 @@ impl UserService<'_> {
         self.groups()
             .await?
             .contains(&group_id)
+            .ok_or_else(Error::forbidden)
+    }
+
+    /// Ensure `user_id` is an admin of `group_id`, which the caller must be a member of.
+    ///
+    /// The group's owner is an admin too, unless they have given up that role.
+    ///
+    /// # Errors
+    ///
+    /// - [`Forbidden`](Error::Forbidden) if they aren't an admin, or the caller isn't a member.
+    /// - [`Internal`](Error::Internal) if the user service cannot be reached or responds unexpectedly.
+    pub(crate) async fn ensure_admin(&self, user_id: Uuid, group_id: Uuid) -> Result<(), Error> {
+        /// A role in a group, as defined by the user service.
+        #[derive(PartialEq, Eq, Deserialize)]
+        enum Role {
+            /// A regular member.
+            Member,
+            /// An administrator.
+            Admin,
+        }
+
+        /// Relevant part of an entry returned by the user service's `GET /api/group/<group_id>/members`.
+        #[derive(Deserialize)]
+        struct MemberEntry {
+            /// The user ID.
+            user_id: Uuid,
+            /// The user's role in the group.
+            role: Role,
+        }
+
+        let members: Vec<MemberEntry> = self
+            .get_json(&format!("/api/group/{group_id}/members"))
+            .await?;
+        members
+            .iter()
+            .any(|member| member.user_id == user_id && member.role == Role::Admin)
             .ok_or_else(Error::forbidden)
     }
 

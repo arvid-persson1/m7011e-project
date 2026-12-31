@@ -16,5 +16,8 @@ reqwest = { version = "0.12.28", default-features = false }
 rocket_okapi = { workspace = true, features = ["uuid"] }
 schemars = { workspace = true, features = ["uuid1"] }
 
+[dev-dependencies]
+jsonwebtoken = { workspace = true }
+
 [lints]
 workspace = true

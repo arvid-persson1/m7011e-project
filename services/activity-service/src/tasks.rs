@@ -131,13 +131,13 @@ pub(crate) struct TaskCreate {
 ///
 /// - [`BadRequest`](Error::BadRequest) if the trimmed `name` is empty or longer than [`MAX_TASK_NAME_LENGTH`], or if
 ///   `color` is not 6 hex digits.
-/// - [`Forbidden`](Error::Forbidden) if the user isn't a member of the group.
+/// - [`Forbidden`](Error::Forbidden) if the user isn't an admin of the group.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
 #[openapi]
 #[post("/api/task", data = "<body>")]
 pub(crate) async fn create_task(
     body: Json<TaskCreate>,
-    _user: Authenticated<Claims>,
+    user: Authenticated<Claims>,
     users: UserService<'_>,
     pool: &State<PgPool>,
 ) -> Result<Json<TaskResponse>, Error> {
@@ -153,7 +153,7 @@ pub(crate) async fn create_task(
     }
     let color = color.to_ascii_lowercase();
 
-    users.ensure_member(group_id).await?;
+    users.ensure_admin(user.claims.user_id(), group_id).await?;
 
     let id = query_file_scalar!(
         "queries/tasks/create.sql",
@@ -179,18 +179,18 @@ pub(crate) async fn create_task(
 /// # Errors
 ///
 /// - [`NotFound`](Error::NotFound) if the task doesn't exist.
-/// - [`Forbidden`](Error::Forbidden) if the user isn't a member of the task's group.
+/// - [`Forbidden`](Error::Forbidden) if the user isn't an admin of the task's group.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
 #[openapi]
 #[delete("/api/task/<task_id>")]
 pub(crate) async fn delete_task(
     task_id: Uuid,
-    _user: Authenticated<Claims>,
+    user: Authenticated<Claims>,
     users: UserService<'_>,
     pool: &State<PgPool>,
 ) -> Result<Status, Error> {
     let group_id = get_task_group(pool, task_id).await?;
-    users.ensure_member(group_id).await?;
+    users.ensure_admin(user.claims.user_id(), group_id).await?;
 
     query_file!("queries/tasks/delete.sql", task_id)
         .execute(&**pool)
