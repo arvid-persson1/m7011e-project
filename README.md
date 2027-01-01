@@ -201,3 +201,5 @@ Most of the current endpoints do not require any non-trivial amount of data vali
 The app is served on HTTPS. The certificate is signed by Let's Encrypt and automatically managed and renewed by cert-manager. TLS terminates at the ingress (Traefik), after which mTLS built on Linkerd is used for communications between Traefik and frontend/backend, as well as inter-service communcation. This is done through sidecars, affecting all meshed pods, and is completely transparent to application code. Services and Keycloak use native PostgreSQL TLS with certificate verification for communicating with their respective databases.
 
 Time constraints did not allow us to set up network policies for all components. [The one for Keycloak](charts/keycloak/templates/networkpolicy.yaml) may serve as a demonstration, restricting traffic to strictly that to and from whitelisted ingress/egress patterns.
+
+Neither rate limiting nor any form of replay protection mechanisms have been implemented.
