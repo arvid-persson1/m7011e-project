@@ -13,6 +13,7 @@ rocket_okapi = { workspace = true, optional = true, features = ["uuid"] }
 
 [dev-dependencies]
 rocket = { workspace = true, features = ["json"] }
+test-utils = { workspace = true }
 
 [features]
 openapi = ["dep:rocket_okapi"]

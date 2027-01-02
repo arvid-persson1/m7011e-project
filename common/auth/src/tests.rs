@@ -1,8 +1,6 @@
 //! Tests of the [`Authenticated`] guard against a mock OIDC provider.
 //!
 //! These check that token validation is set up correctly.
-//!
-//! `test-key.der` was generated for these tests and is used nowhere else.
 
 #![expect(
     clippy::missing_panics_doc,
@@ -17,28 +15,20 @@ use rocket_okapi::{
 };
 use {
     crate::{Authenticated, validator},
-    jsonwebtoken::{Algorithm, EncodingKey, Header, encode},
     rocket::{
         Config, async_test, custom, get,
         http::{Header as HttpHeader, Status},
         local::asynchronous::Client,
         log::LogLevel,
         routes,
-        serde::{Deserialize, json::json},
+        serde::{
+            Deserialize,
+            json::{Value, json},
+        },
     },
-    std::{
-        io::{Read as _, Write as _},
-        net::TcpListener,
-        thread::{sleep, spawn},
-        time::{Duration, SystemTime, UNIX_EPOCH},
-    },
+    std::time::Duration,
+    test_utils::MockServer,
 };
-
-/// The provider's signing key.
-const KEY: &[u8] = include_bytes!("../test-key.der");
-
-/// The public modulus of [`KEY`].
-const MODULUS: &str = "pvveUSkOgGSgbAHoiU5loaAoopJ2KGezes7kCLknskZiPVxj8EzKwEtfxlonGEc12vJfS9Xu8EqwUOONyF-S0gNLKFq-_7B3mtCF2ugLV3j-MCJ2aSx1aOHpRFxIaqzuEE2T9hDqtkdMnwqCkYH9ObRpFWgDfR65rGMyUapHHEXG7lV2aDkXDPQzLniqqbHU2KIZ4zeh8x4crWSCUrsOTCJF2mDamT7ZocUIt7cnKr2iPkZ3W4cTjcohiHGakvAp9KxUTcteucesAyWUsT1qG8XIxaJ0OOP6Hs1vB16YyYv2bxpchrQ9NO7x5IEfuDEK0SOWPzjt5ZiKvVZtEWS8VQ";
 
 /// Claims expected by a route for logged-in users.
 #[derive(Deserialize)]
@@ -79,57 +69,16 @@ fn service_route(service: Authenticated<ServiceClaims>) -> &'static str {
     }
 }
 
-/// Start a mock OIDC provider on a local port, returning its issuer URL.
+/// Start a mock OIDC provider, which waits for `key_delay` before responding with its keys.
 ///
-/// It waits for `key_delay` before responding with its keys.
-fn start_provider(key_delay: Duration) -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
-    let address = listener.local_addr().expect("no local address");
-    let issuer = format!("http://{address}/realms/test");
-
-    let keys = json!({ "keys": [{ "kid": "key", "kty": "RSA", "alg": "RS256", "use": "sig", "n": MODULUS, "e": "AQAB" }] }).to_string();
-    let discovery = json!({ "issuer": issuer, "jwks_uri": format!("{issuer}/certs") }).to_string();
-
-    let _server = spawn(move || {
-        for stream in listener.incoming() {
-            let mut stream = stream.expect("failed to accept");
-            let mut request = [0; 4096];
-            let read = stream.read(&mut request).expect("failed to read");
-            let discover = String::from_utf8_lossy(&request[..read]).contains("/.well-known/");
-            let body = if discover {
-                &discovery
-            } else {
-                sleep(key_delay);
-                &keys
-            };
-            write!(
-                stream,
-                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\
-                 Connection: close\r\n\r\n{body}",
-                body.len(),
-            )
-            .expect("failed to respond");
-        }
-    });
-
-    issuer
-}
-
-/// A token from the provider at `issuer`, issued to `client` for `audience`.
-fn token(issuer: &str, client: &str, audience: &[&str]) -> String {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock before epoch")
-        .as_secs();
-    let claims = json!({
-        "iss": issuer,
-        "aud": audience,
-        "sub": "123",
-        "exp": now + 300,
-        "azp": client,
-    });
-    let header = Header { kid: Some("key".into()), ..Header::new(Algorithm::RS256) };
-    encode(&header, &claims, &EncodingKey::from_rsa_der(KEY)).expect("failed to sign")
+/// Returns its issuer URL and an `authorization` header with a token issued to `client` for `audience`.
+fn start_provider(key_delay: Duration, client: &str, audience: &[&str]) -> (String, String) {
+    let server = MockServer::new();
+    let issuer = server.issuer.clone();
+    let authorization =
+        server.authorization(json!({ "aud": audience, "sub": "123", "azp": client }));
+    server.serve(key_delay, |_, _| (404, Value::Null));
+    (issuer, authorization)
 }
 
 /// Request `path` from a service with ID `user-service`, with `authorization` as the header, if any.
@@ -153,9 +102,8 @@ async fn request_with_header(issuer: &str, path: &str, authorization: Option<Str
 
 /// Request `path` from a service with ID `user-service`, with a token issued to `client` for `audience`.
 async fn request(path: &str, client: &str, audience: &[&str]) -> Status {
-    let issuer = start_provider(Duration::ZERO);
-    let bearer = format!("Bearer {}", token(&issuer, client, audience));
-    request_with_header(&issuer, path, Some(bearer)).await
+    let (issuer, authorization) = start_provider(Duration::ZERO, client, audience);
+    request_with_header(&issuer, path, Some(authorization)).await
 }
 
 #[async_test]
@@ -189,12 +137,12 @@ async fn claims_can_restrict_client() {
 
 #[async_test]
 async fn rejects_request_without_bearer_token() {
-    let issuer = start_provider(Duration::ZERO);
-    let valid = token(&issuer, "frontend", &["user-service"]);
+    let (issuer, bearer) = start_provider(Duration::ZERO, "frontend", &["user-service"]);
+    let valid = bearer.strip_prefix("Bearer ").expect("not a bearer token");
 
     for authorization in [
         None,
-        Some(valid.clone()),
+        Some(valid.into()),
         Some(format!("Basic {valid}")),
         Some("Bearer not.a.token".into()),
     ] {
@@ -205,10 +153,10 @@ async fn rejects_request_without_bearer_token() {
 
 #[async_test]
 async fn gives_up_when_provider_hangs() {
-    let issuer = start_provider(Duration::from_secs(30));
-    let bearer = format!("Bearer {}", token(&issuer, "frontend", &["user-service"]));
+    let (issuer, authorization) =
+        start_provider(Duration::from_secs(30), "frontend", &["user-service"]);
 
-    let status = request_with_header(&issuer, "/user", Some(bearer)).await;
+    let status = request_with_header(&issuer, "/user", Some(authorization)).await;
     assert_eq!(status, Status::ServiceUnavailable);
 }
 

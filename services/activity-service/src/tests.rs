@@ -3,34 +3,20 @@
 //! Each test gets its own database on the server at `DATABASE_URL`.
 
 use {
-    crate::{activities::*, tasks::*, users::UserServiceClient},
+    crate::{service, users::UserServiceClient},
     auth::validator,
-    jsonwebtoken::{Algorithm, EncodingKey, Header, encode},
     rocket::{
-        Config, custom,
-        http::{Header as HttpHeader, Method, Status},
-        local::asynchronous::{Client, LocalResponse},
-        log::LogLevel,
-        routes,
+        http::{Method, Status},
+        local::asynchronous::LocalResponse,
         serde::{
             json::{Value, json},
             uuid::Uuid,
         },
     },
     sqlx::{PgPool, query, query_file_scalar, query_scalar},
-    std::{
-        io::{BufRead as _, BufReader, Write as _},
-        net::TcpListener,
-        thread::spawn,
-        time::{SystemTime, UNIX_EPOCH},
-    },
+    std::time::Duration,
+    test_utils::{MockServer, Session, now},
 };
-
-/// The mock provider's signing key, shared with the tests of [`auth`].
-const KEY: &[u8] = include_bytes!("../../../common/auth/test-key.der");
-
-/// The public modulus of [`KEY`].
-const MODULUS: &str = "pvveUSkOgGSgbAHoiU5loaAoopJ2KGezes7kCLknskZiPVxj8EzKwEtfxlonGEc12vJfS9Xu8EqwUOONyF-S0gNLKFq-_7B3mtCF2ugLV3j-MCJ2aSx1aOHpRFxIaqzuEE2T9hDqtkdMnwqCkYH9ObRpFWgDfR65rGMyUapHHEXG7lV2aDkXDPQzLniqqbHU2KIZ4zeh8x4crWSCUrsOTCJF2mDamT7ZocUIt7cnKr2iPkZ3W4cTjcohiHGakvAp9KxUTcteucesAyWUsT1qG8XIxaJ0OOP6Hs1vB16YyYv2bxpchrQ9NO7x5IEfuDEK0SOWPzjt5ZiKvVZtEWS8VQ";
 
 /// A user, who is an admin of every group.
 const ALICE: Uuid = Uuid::from_u128(0xA);
@@ -50,52 +36,16 @@ const OTHER_GROUP: Uuid = Uuid::from_u128(2);
 /// An ID which nothing has.
 const MISSING: Uuid = Uuid::from_u128(0xDEAD);
 
-/// The service, as used by one logged-in user.
-struct Session {
-    /// Client for the service.
-    client: Client,
-    /// The user's `authorization` header.
-    authorization: String,
-}
-
-impl Session {
-    /// Send a request with an optional JSON body.
-    async fn send(&self, method: Method, uri: &str, body: Option<Value>) -> LocalResponse<'_> {
-        let mut request = self.client.req(method, uri.to_owned());
-        request.add_header(HttpHeader::new("authorization", self.authorization.clone()));
-        if let Some(json) = body {
-            request.set_body(json.to_string());
-        }
-        request.dispatch().await
-    }
-
-    /// Send a request without a body and get the status of the response.
-    async fn status(&self, method: Method, uri: &str) -> Status {
-        self.send(method, uri, None).await.status()
-    }
-
-    /// Get the JSON at `uri`, which must exist.
-    async fn get(&self, uri: &str) -> Value {
-        let response = self.send(Method::Get, uri, None).await;
-        assert_eq!(response.status(), Status::Ok, "GET {uri}");
-        response.into_json().await.expect("response is not JSON")
-    }
-
-    /// Try to create a task in `group_id`.
-    async fn create_task(&self, group_id: Uuid, name: &str, color: &str) -> LocalResponse<'_> {
-        let body = json!({ "name": name, "color": color, "emoji": "📖", "group_id": group_id });
-        self.send(Method::Post, "/api/task", Some(body)).await
-    }
-}
-
-/// The current Unix timestamp in seconds.
-fn now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock before epoch")
-        .as_secs()
-        .try_into()
-        .expect("timestamp overflow")
+/// Try to create a task in `group_id`.
+async fn post_task<'s>(
+    session: &'s Session,
+    group_id: Uuid,
+    name: &str,
+    color: &str,
+) -> LocalResponse<'s> {
+    let body = json!({ "name": name, "color": color, "emoji": "📖", "group_id": group_id });
+    let request = session.request(Method::Post, "/api/task");
+    request.json(&body).dispatch().await
 }
 
 /// Log in as `user_id`, with a mock server acting as both Keycloak and the user service.
@@ -106,86 +56,27 @@ async fn log_in_with(
     user_id: Uuid,
     user_service: impl Fn(&str) -> (u16, Value) + Send + 'static,
 ) -> Session {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
-    let url = format!(
-        "http://{}",
-        listener.local_addr().expect("no local address")
-    );
+    let server = MockServer::new();
+    let (url, issuer) = (server.url.clone(), server.issuer.clone());
+    let authorization = server
+        .authorization(json!({ "aud": ["user-service", "activity-service"], "sub": user_id }));
 
-    let claims = json!({
-        "iss": url,
-        "aud": ["user-service", "activity-service"],
-        "sub": user_id,
-        "iat": now(),
-        "exp": now() + 300,
-    });
-    let header = Header { kid: Some("key".into()), ..Header::new(Algorithm::RS256) };
-    let token =
-        encode(&header, &claims, &EncodingKey::from_rsa_der(KEY)).expect("failed to sign token");
-    let authorization = format!("Bearer {token}");
-
-    let discovery = json!({ "issuer": url, "jwks_uri": format!("{url}/certs") });
-    let keys = json!({ "keys": [{ "kid": "key", "kty": "RSA", "alg": "RS256", "use": "sig", "n": MODULUS, "e": "AQAB" }] });
-    let expected_authorization = authorization.clone();
-
-    let _server = spawn(move || {
-        for stream in listener.incoming() {
-            let mut stream = stream.expect("failed to accept");
-            let head: Vec<_> = BufReader::new(&stream)
-                .lines()
-                .map(|line| line.expect("failed to read"))
-                .take_while(|line| !line.is_empty())
-                .collect();
-            let path = head[0].split(' ').nth(1).expect("malformed request");
-            let authorized = head.iter().any(|line| {
-                line.split_once(": ").is_some_and(|(name, value)| {
-                    name.eq_ignore_ascii_case("authorization") && value == expected_authorization
-                })
-            });
-
-            let (status, body) = match path {
-                "/.well-known/openid-configuration" => (200, discovery.clone()),
-                "/certs" => (200, keys.clone()),
-                _ if authorized => user_service(path),
-                _ => (401, Value::Null),
-            };
-            let body = body.to_string();
-            write!(
-                stream,
-                "HTTP/1.1 {status} Mock\r\nContent-Type: application/json\r\n\
-                 Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len(),
-            )
-            .expect("failed to respond");
+    let expected = authorization.clone();
+    server.serve(Duration::ZERO, move |path, received| {
+        if received == Some(&expected) {
+            user_service(path)
+        } else {
+            (401, Value::Null)
         }
     });
 
-    let validator = validator(url.clone(), "activity-service".into())
+    let validator = validator(issuer, "activity-service".into())
         .await
         .expect("OIDC discovery failed");
-    let config = Config { log_level: LogLevel::Off, ..Config::debug_default() };
-    let rocket = custom(config)
-        .manage(pool.clone())
+    let service = service(pool.clone())
         .manage(validator)
-        .manage(UserServiceClient::new(url))
-        .mount(
-            "/",
-            routes![
-                list_tasks,
-                create_task,
-                delete_task,
-                latest,
-                group_timeline,
-                user_timeline,
-                current,
-                start_activity,
-                stop_activity,
-                group_active,
-            ],
-        );
-    let client = Client::untracked(rocket).await.expect("invalid rocket");
-
-    Session { client, authorization }
+        .manage(UserServiceClient::new(url));
+    Session::new(service, authorization).await
 }
 
 /// Log in as `user_id`, a member of `groups`.
@@ -286,7 +177,7 @@ async fn requires_token(pool: PgPool) {
         let status = session.status(method, &uri).await;
         assert_eq!(status, Status::Unauthorized, "{method} {uri}");
     }
-    let response = session.create_task(GROUP, "Study", "ffdd11").await;
+    let response = post_task(&session, GROUP, "Study", "ffdd11").await;
     assert_eq!(response.status(), Status::Unauthorized);
 }
 
@@ -325,7 +216,7 @@ async fn fails_when_user_service_fails(pool: PgPool) {
 async fn creates_task(pool: PgPool) {
     let alice = log_in(&pool, ALICE, &[GROUP]).await;
 
-    let response = alice.create_task(GROUP, "  Study ", "FFdd11").await;
+    let response = post_task(&alice, GROUP, "  Study ", "FFdd11").await;
     assert_eq!(response.status(), Status::Ok);
     let task: Value = response.into_json().await.expect("response is not JSON");
 
@@ -352,12 +243,12 @@ async fn validates_new_task(pool: PgPool) {
         ("Study", "ffdd111"),
         ("Study", "ååå"),
     ] {
-        let status = alice.create_task(GROUP, name, color).await.status();
+        let status = post_task(&alice, GROUP, name, color).await.status();
         assert_eq!(status, Status::BadRequest, "{name:?} {color:?}");
     }
     assert_eq!(count_tasks(&pool).await, 0);
 
-    let status = alice.create_task(GROUP, &longest, "ffdd11").await.status();
+    let status = post_task(&alice, GROUP, &longest, "ffdd11").await.status();
     assert_eq!(status, Status::Ok);
 }
 
@@ -402,7 +293,7 @@ async fn only_admin_changes_tasks(pool: PgPool) {
     let bob = log_in(&pool, BOB, &[GROUP]).await;
     let task = add_task(&pool, GROUP, "Study").await;
 
-    let response = bob.create_task(GROUP, "Gaming", "ffdd11").await;
+    let response = post_task(&bob, GROUP, "Gaming", "ffdd11").await;
     assert_eq!(response.status(), Status::Forbidden);
     let deleted = bob
         .status(Method::Delete, &format!("/api/task/{task}"))
@@ -432,7 +323,7 @@ async fn keeps_outsiders_out_of_group(pool: PgPool) {
         let status = outsider.status(method, &uri).await;
         assert_eq!(status, Status::Forbidden, "{method} {uri}");
     }
-    let response = outsider.create_task(GROUP, "Gaming", "ffdd11").await;
+    let response = post_task(&outsider, GROUP, "Gaming", "ffdd11").await;
     assert_eq!(response.status(), Status::Forbidden);
 
     assert_eq!(count_tasks(&pool).await, 1);

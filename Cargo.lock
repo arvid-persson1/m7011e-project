@@ -8,13 +8,13 @@ version = "0.1.0"
 dependencies = [
  "auth",
  "cors",
- "jsonwebtoken",
  "reqwest",
  "rocket",
  "rocket_okapi",
  "schemars",
  "serde",
  "sqlx",
+ "test-utils",
  "tokio",
 ]
 
@@ -118,6 +118,7 @@ dependencies = [
  "jsonwebtoken",
  "rocket",
  "rocket_okapi",
+ "test-utils",
 ]
 
 [[package]]
@@ -2523,6 +2524,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "test-utils"
+version = "0.1.0"
+dependencies = [
+ "jsonwebtoken",
+ "rocket",
+]
+
+[[package]]
 name = "thiserror"
 version = "2.0.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2927,6 +2936,7 @@ dependencies = [
  "schemars",
  "serde",
  "sqlx",
+ "test-utils",
  "tokio",
 ]
 

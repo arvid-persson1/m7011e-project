@@ -114,6 +114,7 @@ impl OpenApiResponderInner for Error {
             }),
             "403".into() => object("Operation forbidden."),
             "404".into() => object("Resource not found."),
+            "409".into() => object("Conflict with the current state."),
             "413".into() => object("Payload too large."),
             "415".into() => object("Unsupported media type."),
             "500".into() => object("Internal server error."),

@@ -26,13 +26,13 @@ use {
     },
     auth::validator,
     cors::make_cors,
-    rocket::{build, launch, routes},
+    rocket::{Build, Rocket, build, launch, routes},
     rocket_okapi::{
         openapi_get_routes,
         settings::{OpenApiSettings, UrlObject},
         swagger_ui::{SwaggerUIConfig, make_swagger_ui},
     },
-    sqlx::{postgres::PgPoolOptions, sqlx_macros::migrate},
+    sqlx::{PgPool, postgres::PgPoolOptions, sqlx_macros::migrate},
     std::env::var as env_var,
     tokio::join,
 };
@@ -73,14 +73,19 @@ async fn rocket() -> _ {
         },
     );
 
+    service(pool)
+        .manage(validator)
+        .manage(UserServiceClient::new(user_service_url))
+}
+
+/// Build the service, except for the state that depends on other services.
+fn service(pool: PgPool) -> Rocket<Build> {
     let spec_url = format!("{DOCS_PATH}/openapi.json");
     let openapi_settings =
         OpenApiSettings { json_path: spec_url.clone(), ..OpenApiSettings::default() };
 
     build()
         .manage(pool)
-        .manage(validator)
-        .manage(UserServiceClient::new(user_service_url))
         .mount("/", routes![live, ready])
         .mount(
             "/",

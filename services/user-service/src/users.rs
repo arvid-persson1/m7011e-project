@@ -9,7 +9,9 @@ use {
     },
     auth::Authenticated,
     rocket::{
-        State, get,
+        State,
+        data::Capped,
+        get,
         http::{ContentType, Status},
         put,
         serde::{Serialize, json::Json, uuid::Uuid},
@@ -155,7 +157,7 @@ pub(crate) async fn set_user_pfp(
     user_id: Uuid,
     user: Authenticated<Claims>,
     pool: &State<PgPool>,
-    body: &[u8],
+    body: Capped<&[u8]>,
     content_type: &ContentType,
 ) -> Result<Status, Error> {
     ensure_user(pool, &user.claims).await?;
@@ -164,7 +166,7 @@ pub(crate) async fn set_user_pfp(
 
     let extension = extension(content_type)?;
 
-    query_file!("queries/users/set_pfp.sql", user_id, body, extension)
+    query_file!("queries/users/set_pfp.sql", user_id, *body, extension)
         .execute(&**pool)
         .await
         .map(|_| Status::NoContent)

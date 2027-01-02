@@ -11,7 +11,9 @@ use {
     },
     auth::Authenticated,
     rocket::{
-        State, delete, get,
+        State,
+        data::Capped,
+        delete, get,
         http::{ContentType, Status},
         patch, post, put,
         serde::{Deserialize, Serialize, json::Json, uuid::Uuid},
@@ -46,18 +48,33 @@ pub(crate) async fn get_role(pool: &PgPool, user_id: Uuid, group_id: Uuid) -> Re
         .map_err(Into::into)
 }
 
-/// Ensure that `user_id` is the owner of `group_id`.
+/// Get whether `user_id` is the owner of `group_id`.
 ///
 /// # Errors
 ///
-/// - [`Forbidden`](Error::Forbidden) if they aren't the owner.
+/// - [`NotFound`](Error::NotFound) if the group doesn't exist.
 /// - [`Internal`](Error::Internal) if database operations fail.
-async fn ensure_owner(pool: &PgPool, user_id: Uuid, group_id: Uuid) -> Result<(), Error> {
+async fn is_owner(pool: &PgPool, user_id: Uuid, group_id: Uuid) -> Result<bool, Error> {
     query_file_scalar!("queries/membership/is_owner.sql", group_id, user_id)
         .fetch_one(pool)
-        .await?
-        .unwrap_or_default()
-        .ok_or_else(Error::forbidden)
+        .await
+        .map(Option::unwrap_or_default)
+        .map_err(Into::into)
+}
+
+/// Get whether `user_id` is the owner of `group_id`, and their role in it.
+///
+/// Comparing these pairs gives the full hierarchy, where the owner is above all others.
+///
+/// # Errors
+///
+/// - [`NotFound`](Error::NotFound) if either doesn't exist or the user is not a member of the group.
+/// - [`Internal`](Error::Internal) for possible unspecified reasons.
+async fn get_rank(pool: &PgPool, user_id: Uuid, group_id: Uuid) -> Result<(bool, Role), Error> {
+    Ok((
+        is_owner(pool, user_id, group_id).await?,
+        get_role(pool, user_id, group_id).await?,
+    ))
 }
 
 /// Response type of [`get_group`].
@@ -239,6 +256,20 @@ pub(crate) async fn get_user_groups(
 /// Maximum allowed length of a group name.
 const MAX_GROUP_NAME_LENGTH: usize = 64;
 
+/// Trim and validate the name of a group.
+///
+/// # Errors
+///
+/// - [`BadRequest`](Error::BadRequest) if the trimmed `name` is empty or longer than [`MAX_GROUP_NAME_LENGTH`].
+fn validate_name(name: &str) -> Result<&str, Error> {
+    let name = name.trim();
+    if name.is_empty() || name.len() > MAX_GROUP_NAME_LENGTH {
+        Err(Error::bad_request("invalid group name"))
+    } else {
+        Ok(name)
+    }
+}
+
 /// Create a group named `name`.
 ///
 /// # Errors
@@ -254,10 +285,7 @@ pub(crate) async fn create_group(
 ) -> Result<Json<Uuid>, Error> {
     ensure_user(pool, &user.claims).await?;
 
-    let name = name.trim();
-    if name.is_empty() || name.len() > MAX_GROUP_NAME_LENGTH {
-        return Err(Error::bad_request("invalid group name"));
-    }
+    let name = validate_name(&name)?;
 
     query_file_scalar!("queries/groups/create.sql", name, user.claims.user_id())
         .fetch_one(&**pool)
@@ -279,6 +307,7 @@ pub(crate) struct GroupUpdate {
 ///
 /// - [`NotFound`](Error::NotFound) if the group doesn't exist or the user isn't a member.
 /// - [`Forbidden`](Error::Forbidden) if the user's role cannot change group information.
+/// - [`BadRequest`](Error::BadRequest) if the trimmed `name` is empty or longer than [`MAX_GROUP_NAME_LENGTH`].
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
 #[openapi]
 #[patch("/api/group/<group_id>", data = "<body>")]
@@ -296,6 +325,8 @@ pub(crate) async fn update_group(
     }
 
     let Json(GroupUpdate { name }) = body;
+    let name = name.as_deref().map(validate_name).transpose()?;
+
     query_file!("queries/groups/update.sql", group_id, name)
         .execute(&**pool)
         .await
@@ -317,7 +348,7 @@ pub(crate) async fn set_group_image(
     group_id: Uuid,
     user: Authenticated<Claims>,
     pool: &State<PgPool>,
-    body: &[u8],
+    body: Capped<&[u8]>,
     content_type: &ContentType,
 ) -> Result<Status, Error> {
     ensure_user(pool, &user.claims).await?;
@@ -333,7 +364,7 @@ pub(crate) async fn set_group_image(
     query_file!(
         "queries/groups/set_group_image.sql",
         group_id,
-        body,
+        *body,
         extension,
     )
     .execute(&**pool)
@@ -346,6 +377,7 @@ pub(crate) async fn set_group_image(
 ///
 /// # Errors
 ///
+/// - [`NotFound`](Error::NotFound) if the group doesn't exist.
 /// - [`Forbidden`](Error::Forbidden) if the user isn't the owner.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
 #[openapi]
@@ -356,7 +388,9 @@ pub(crate) async fn delete_group(
     pool: &State<PgPool>,
 ) -> Result<Status, Error> {
     ensure_user(pool, &user.claims).await?;
-    ensure_owner(pool, user.claims.user_id(), group_id).await?;
+    if !is_owner(pool, user.claims.user_id(), group_id).await? {
+        return Err(Error::forbidden());
+    }
 
     query_file!("queries/groups/delete.sql", group_id)
         .execute(&**pool)
@@ -374,11 +408,14 @@ pub(crate) struct MemberUpdate {
 
 /// Update a member in `group_id`.
 ///
+/// Both the target's current role and the requested one must be lower than the user's, so only the owner can add and
+/// remove admins.
+///
 /// # Errors
 ///
-/// - [`NotFound`](Error::NotFound) if the group doesn't exist or the user isn't a member.
-/// - [`Forbidden`](Error::Forbidden) if a requested role is greater than or equal to the target user's current role,
-///   or if the user's role can't assign roles.
+/// - [`NotFound`](Error::NotFound) if the group doesn't exist or either isn't a member.
+/// - [`Forbidden`](Error::Forbidden) if the target's current role or the requested one is greater than or equal to the
+///   user's, or if the user's role can't assign roles.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
 #[openapi]
 #[patch("/api/group/<group_id>/members/<user_id>", data = "<body>")]
@@ -393,9 +430,12 @@ pub(crate) async fn update_member(
 
     let Json(MemberUpdate { role }) = body;
 
-    let user_role = get_role(pool, user_id, group_id).await?;
-    if let Some(ref role) = role
-        && (user_role <= *role || !user_role.can_assign_roles())
+    let rank = get_rank(pool, user.claims.user_id(), group_id).await?;
+    if !rank.1.can_assign_roles()
+        || rank <= get_rank(pool, user_id, group_id).await?
+        || role
+            .as_ref()
+            .is_some_and(|role| (rank.0, &rank.1) <= (false, role))
     {
         return Err(Error::forbidden());
     }
@@ -403,7 +443,7 @@ pub(crate) async fn update_member(
     query_file!(
         "queries/membership/update.sql",
         group_id,
-        user.claims.user_id(),
+        user_id,
         role as _,
     )
     .execute(&**pool)
@@ -414,15 +454,15 @@ pub(crate) async fn update_member(
 
 /// Remove `user_id` from `group_id`.
 ///
-/// A user may remove themselves without a role check. Removing another member requires kick permission and a strictly
-/// higher role than them.
+/// A user may remove themselves unless they are the owner. Removing another member requires kick permission and a
+/// strictly higher role than them.
 ///
 /// # Errors
 ///
 /// - [`NotFound`](Error::NotFound) if the caller isn't a member, the group doesn't exist, or the target isn't a member
 ///   when the caller's role permits kicking.
-/// - [`Forbidden`](Error::Forbidden) if removing another member and the caller lacks kick permission or has a role
-///   less than or equal to the target's role.
+/// - [`Forbidden`](Error::Forbidden) if the owner is removing themselves, or if removing another member and the caller
+///   lacks kick permission or has a role less than or equal to the target's role.
 /// - [`Internal`](Error::Internal) for possible unspecified reasons.
 #[openapi]
 #[delete("/api/group/<group_id>/members/<user_id>")]
@@ -433,11 +473,15 @@ pub(crate) async fn remove_member(
     pool: &State<PgPool>,
 ) -> Result<Status, Error> {
     ensure_user(pool, &user.claims).await?;
-    if user_id != user.claims.user_id() {
-        let role = get_role(pool, user.claims.user_id(), group_id).await?;
-        if !role.can_kick() || role <= get_role(pool, user_id, group_id).await? {
-            return Err(Error::forbidden());
-        }
+
+    let rank = get_rank(pool, user.claims.user_id(), group_id).await?;
+    let allowed = if user_id == user.claims.user_id() {
+        !rank.0
+    } else {
+        rank.1.can_kick() && rank > get_rank(pool, user_id, group_id).await?
+    };
+    if !allowed {
+        return Err(Error::forbidden());
     }
 
     query_file!("queries/membership/remove.sql", group_id, user_id)

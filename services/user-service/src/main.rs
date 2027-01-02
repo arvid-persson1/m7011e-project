@@ -15,24 +15,31 @@ mod health;
 mod image;
 mod invites;
 mod role;
+#[cfg(test)]
+mod tests;
 mod users;
 
 use {
     crate::{
         groups::*,
         health::{live, ready},
+        image::MAX_GROUP_IMAGE_BYTES,
         invites::*,
         users::*,
     },
     auth::validator,
     cors::make_cors,
-    rocket::{build, launch, routes},
+    rocket::{
+        Build, Config, Rocket, custom,
+        data::{Limits, ToByteUnit as _},
+        launch, routes,
+    },
     rocket_okapi::{
         openapi_get_routes,
         settings::{OpenApiSettings, UrlObject},
         swagger_ui::{SwaggerUIConfig, make_swagger_ui},
     },
-    sqlx::{postgres::PgPoolOptions, sqlx_macros::migrate},
+    sqlx::{PgPool, postgres::PgPoolOptions, sqlx_macros::migrate},
     std::env::var as env_var,
     tokio::join,
 };
@@ -77,13 +84,20 @@ async fn rocket() -> _ {
         },
     );
 
+    service(pool).manage(validator)
+}
+
+/// Build the service, except for the state that depends on other services.
+fn service(pool: PgPool) -> Rocket<Build> {
     let spec_url = format!("{DOCS_PATH}/openapi.json");
     let openapi_settings =
         OpenApiSettings { json_path: spec_url.clone(), ..OpenApiSettings::default() };
 
-    build()
+    // One byte more than allowed, so that handlers can tell when an image is too large.
+    let limits = Limits::default().limit("bytes", (MAX_GROUP_IMAGE_BYTES + 1).bytes());
+
+    custom(Config::figment().merge(("limits", limits)))
         .manage(pool)
-        .manage(validator)
         .mount("/", routes![live, ready])
         .mount(
             "/",

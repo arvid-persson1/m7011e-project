@@ -16,5 +16,8 @@ rocket_cors = { workspace = true }
 rocket_okapi = { workspace = true, features = ["uuid"] }
 schemars = { workspace = true, features = ["uuid1"] }
 
+[dev-dependencies]
+test-utils = { workspace = true }
+
 [lints]
 workspace = true

@@ -17,7 +17,7 @@ rocket_okapi = { workspace = true, features = ["uuid"] }
 schemars = { workspace = true, features = ["uuid1"] }
 
 [dev-dependencies]
-jsonwebtoken = { workspace = true }
+test-utils = { workspace = true }
 
 [lints]
 workspace = true
